@@ -39,6 +39,7 @@ validate-compose:
   only:
     - main
     - develop
+    - dev
 
 # 인프라 서비스 빌드 테스트
 build-infrastructure:
