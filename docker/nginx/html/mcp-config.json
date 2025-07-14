@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "figma-developer": {
+      "command": "npx",
+      "args": ["figma-developer-mcp", "--figma-api-key=figd_I7-RlEs9zWidvHFcwm_KF3FtKsP49PQNLpm-AjuT"],
+      "env": {
+        "MCP_CHANNEL": "jk6kwvmr"
+      }
+    }
+  }
+} 
