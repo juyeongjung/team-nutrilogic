@@ -1,0 +1,79 @@
+# .gitlab-ci.yml - Nutrilogic Docker Compose CI
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
+
+# 기본 연결 테스트
+test-connection:
+  stage: test
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - docker --version
+    - docker-compose --version
+    - echo "GitLab Runner connection successful!"
+  tags:
+    - docker
+  only:
+    - main
+    - develop
+    - dev
+
+# Docker Compose 구문 검증
+validate-compose:
+  stage: test
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - docker-compose config
+    - echo "Docker Compose syntax validation passed!"
+  tags:
+    - docker
+  only:
+    - main
+    - develop
+
+# 인프라 서비스 빌드 테스트
+build-infrastructure:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - echo "Building infrastructure services..."
+    - docker-compose pull mysql mongodb redis kafka elasticsearch
+    - echo "Infrastructure images pulled successfully!"
+  tags:
+    - docker
+  only:
+    - main
+    - develop
+  when: manual  # 수동 실행으로 설정
+
+# 전체 스택 배포 (수동)
+deploy-full-stack:
+  stage: deploy
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - echo "Deploying full Nutrilogic stack..."
+    - docker-compose up -d
+    - sleep 30
+    - docker-compose ps
+    - echo "Deployment completed!"
+  tags:
+    - docker
+  only:
+    - main
+  when: manual  # 수동 실행으로 설정
+  environment:
+    name: development
+    url: http://localhost
