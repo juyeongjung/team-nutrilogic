@@ -13,6 +13,7 @@ docker/kafka/data/
 docker/kibana/data/
 docker/fluent-bit/logs/
 docker/backend-dev/root/
+docker/backend-dev/tmp/
 
 # ==================== 로그 파일 제외 ====================
 # 로그 파일들 (계속 변경되고 용량 큼)
