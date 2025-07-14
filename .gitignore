@@ -12,6 +12,7 @@ docker/grafana/data/
 docker/kafka/data/
 docker/kibana/data/
 docker/fluent-bit/logs/
+docker/backend-dev/root/
 
 # ==================== 로그 파일 제외 ====================
 # 로그 파일들 (계속 변경되고 용량 큼)
