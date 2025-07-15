@@ -37,7 +37,8 @@ test-database-services:
   stage: test-services
   image: docker:latest
   services:
-    - docker:dind
+    - name: docker:dind
+      alias: docker
   before_script:
     - apk add --no-cache curl
   script:
@@ -97,7 +98,8 @@ test-messaging-search:
   stage: test-services
   image: docker:latest
   services:
-    - docker:dind
+    - name: docker:dind
+      alias: docker
   before_script:
     - apk add --no-cache curl
   script:
@@ -153,7 +155,8 @@ test-web-monitoring:
   stage: test-services
   image: docker:latest
   services:
-    - docker:dind
+    - name: docker:dind
+      alias: docker
   before_script:
     - apk add --no-cache curl
   script:
@@ -216,7 +219,8 @@ test-admin-tools:
   stage: test-services
   image: docker:latest
   services:
-    - docker:dind
+    - name: docker:dind
+      alias: docker
   before_script:
     - apk add --no-cache curl
   script:
