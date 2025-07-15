@@ -10,7 +10,7 @@ stages:
 
 variables:
   DOCKER_DRIVER: overlay2
-  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_TLS_CERTDIR: ""
   REGISTRY: $CI_REGISTRY
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   LATEST_TAG: latest
