@@ -83,7 +83,7 @@ test-database-services:
     #   docker exec test-redis redis-cli get test-key
     #   echo "✅ Redis service test passed"
     
-    # echo "🎉 All database services tested successfully!"
+    # - echo "🎉 All database services tested successfully!"
   after_script:
     - docker rm -f test-mysql test-mongodb test-redis || true
   tags:
@@ -139,7 +139,7 @@ test-messaging-search:
       curl -X GET "localhost:9200/"
       echo "✅ Elasticsearch service test passed"
     
-    echo "🎉 Messaging and search services tested successfully!"
+    - echo "🎉 Messaging and search services tested successfully!"
   after_script:
     - docker rm -f test-kafka test-elasticsearch || true
   tags:
@@ -202,7 +202,7 @@ test-web-monitoring:
       curl -f http://localhost:3000/api/health
       echo "✅ Grafana service test passed"
     
-    echo "🎉 Web and monitoring services tested successfully!"
+    - echo "🎉 Web and monitoring services tested successfully!"
   after_script:
     - docker rm -f test-nginx test-prometheus test-grafana || true
   tags:
@@ -269,7 +269,7 @@ test-admin-tools:
       docker pull fluent/fluent-bit:3.1.9
       echo "✅ Fluent Bit image pull test passed"
     
-    echo "🎉 All admin tools tested successfully!"
+    - echo "🎉 All admin tools tested successfully!"
   after_script:
     - docker rm -f test-adminer test-mongo-express test-kafka-ui || true
   tags:
@@ -344,7 +344,7 @@ build-custom-nginx:
     - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
     
-    echo "✅ Custom Nginx image built and pushed!"
+    - echo "✅ Custom Nginx image built and pushed!"
   tags:
     - docker
   only:
@@ -384,16 +384,15 @@ build-custom-prometheus:
       EOF
     
     # 설정 파일 복사 (있는 경우만)
-    - cp docker/prometheus/prometheus.yml build/prometheus/ 2>/dev/null || echo "global:\n  scrape_interval: 15s" > build/prometheus/prometheus.yml
-    - cp docker/prometheus/alerts.yml build/prometheus/ 2>/dev/null || echo "groups: []" > build/prometheus/alerts.yml
-    
+    - "cp docker/prometheus/prometheus.yml build/prometheus/ 2>/dev/null || echo 'global:\n  scrape_interval: 15s' > build/prometheus/prometheus.yml"
+    - "cp docker/prometheus/alerts.yml build/prometheus/ 2>/dev/null || echo 'groups: []' > build/prometheus/alerts.yml"
     # 이미지 빌드 및 푸시
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG build/prometheus/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG build/prometheus/
     - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
     
-    echo "✅ Custom Prometheus image built and pushed!"
+    - echo "✅ Custom Prometheus image built and pushed!"
   tags:
     - docker
   only:
@@ -439,7 +438,7 @@ build-custom-grafana:
     - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$IMAGE_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
     
-    echo "✅ Custom Grafana image built and pushed!"
+    - echo "✅ Custom Grafana image built and pushed!"
   tags:
     - docker
   only:
@@ -487,7 +486,7 @@ test-custom-images:
       curl -f http://localhost:3000/api/health
       echo "✅ Custom Grafana image test passed"
     
-    echo "🎉 All custom images tested successfully!"
+    - echo "🎉 All custom images tested successfully!"
   after_script:
     - docker rm -f test-custom-nginx test-custom-prometheus test-custom-grafana || true
   dependencies:
@@ -501,7 +500,7 @@ test-custom-images:
     - develop
     - dev
 
-# ====# ==================== DEPLOY HOST STAGE ====================
+# ======================== DEPLOY HOST STAGE ====================
 deploy-to-host:
   stage: deploy-host
   image: alpine:latest
@@ -536,7 +535,7 @@ deploy-to-host:
         --exclude='*' \
         docker/ /home/nutrilogic/nutrilogic/docker/
       
-      echo "✅ Configuration files synchronized"
+      - echo "✅ Configuration files synchronized"
     
     # Docker Compose 파일 업데이트
     - |
@@ -601,7 +600,7 @@ deploy-to-host:
       echo "Final services status:"
       docker-compose ps
     
-    echo "🎉 Configuration deployment completed successfully!"
+    - echo "🎉 Configuration deployment completed successfully!"
   after_script:
     # 배포 후 정리 작업
     - echo "🧹 Cleaning up deployment artifacts..."
