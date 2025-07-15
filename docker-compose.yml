@@ -11,8 +11,7 @@ services:
     ports:
       - "3306:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - /home/nutrilogic/nutrilogic/docker/mysql/data:/var/lib/mysql
     networks:
       - nutrilogic-network
     restart: unless-stopped
@@ -27,8 +26,7 @@ services:
     ports:
       - "27017:27017"
     volumes:
-      - mongodb_data:/data/db
-      - ./docker/mongodb/init.js:/docker-entrypoint-initdb.d/init.js
+      - /home/nutrilogic/nutrilogic/docker/mongodb/data:/data/db
     networks:
       - nutrilogic-network
     restart: unless-stopped
@@ -39,7 +37,7 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - redis_data:/data
+      - /home/nutrilogic/nutrilogic/docker/redis/data:/data
     networks:
       - nutrilogic-network
     restart: unless-stopped
@@ -65,7 +63,7 @@ services:
       KAFKA_NUM_PARTITIONS: 3
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     volumes:
-      - kafka_data:/var/lib/kafka/data
+      - /home/nutrilogic/nutrilogic/docker/kafka/data:/var/lib/kafka/data
     networks:
       - nutrilogic-network
     restart: unless-stopped
@@ -77,6 +75,11 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    volumes:
+      - /home/nutrilogic/nutrilogic/docker/nginx/conf.d:/etc/nginx/conf.d
+      - /home/nutrilogic/nutrilogic/docker/nginx/html:/usr/share/nginx/html
+      - /home/nutrilogic/nutrilogic/docker/nginx/logs:/var/log/nginx
+      - /home/nutrilogic/nutrilogic/docker/nginx/ssl:/etc/nginx/ssl
     networks:
       - nutrilogic-network
     restart: unless-stopped
@@ -95,174 +98,180 @@ services:
     environment:
       - DEBIAN_FRONTEND=noninteractive
       - TZ=Asia/Seoul
+    volumes:
+      - /home/nutrilogic/nutrilogic/docker/backend-dev/workspace:/app
+      - /home/nutrilogic/nutrilogic/docker/backend-dev/root:/root
+      - /home/nutrilogic/nutrilogic/docker/backend-dev/home:/home
+      - /home/nutrilogic/nutrilogic/docker/backend-dev/tmp:/tmp
+      - /home/nutrilogic/nutrilogic/docker/backend-dev/opt:/opt
     networks:
       - nutrilogic-network
     restart: unless-stopped
     command: /bin/bash
 
-  # Backend Microservices (기존 그대로)
-  user-service:
-    build:
-      context: ./services/user-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-user-service
-    environment:
-      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
-      - REDIS_URL=redis://redis:6379
-      - JWT_SECRET=your-jwt-secret-key
-      - KAKAO_CLIENT_ID=your-kakao-client-id
-      - NAVER_CLIENT_ID=your-naver-client-id
-      - GOOGLE_CLIENT_ID=your-google-client-id
-    ports:
-      - "8001:8000"
-    depends_on:
-      - mysql
-      - redis
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
-
-  supplement-service:
-    build:
-      context: ./services/supplement-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-supplement-service
-    environment:
-      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
-      - REDIS_URL=redis://redis:6379
-    ports:
-      - "8002:8000"
-    depends_on:
-      - mysql
-      - redis
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
-
-  symptom-service:
-    build:
-      context: ./services/symptom-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-symptom-service
-    environment:
-      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
-      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
-      - REDIS_URL=redis://redis:6379
-    ports:
-      - "8003:8000"
-    depends_on:
-      - mysql
-      - mongodb
-      - redis
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
-
-  recommendation-service:
-    build:
-      context: ./services/recommendation-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-recommendation-service
-    environment:
-      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
-      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
-      - REDIS_URL=redis://redis:6379
-      - OPENAI_API_KEY=your-openai-api-key
-      - AWS_BEDROCK_REGION=us-east-1
-      - AWS_ACCESS_KEY_ID=your-aws-access-key
-      - AWS_SECRET_ACCESS_KEY=your-aws-secret-key
-    ports:
-      - "8004:8000"
-    depends_on:
-      - mysql
-      - mongodb
-      - redis
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
-
-  safety-service:
-    build:
-      context: ./services/safety-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-safety-service
-    environment:
-      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
-      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
-      - REDIS_URL=redis://redis:6379
-    ports:
-      - "8005:8000"
-    depends_on:
-      - mysql
-      - mongodb
-      - redis
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
-
-  search-service:
-    build:
-      context: ./services/search-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-search-service
-    environment:
-      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
-      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
-      - REDIS_URL=redis://redis:6379
-      - ELASTICSEARCH_URL=http://elasticsearch:9200
-    ports:
-      - "8006:8000"
-    depends_on:
-      - mysql
-      - mongodb
-      - redis
-      - elasticsearch
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
-
-  review-service:
-    build:
-      context: ./services/review-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-review-service
-    environment:
-      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
-      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
-      - REDIS_URL=redis://redis:6379
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
-    ports:
-      - "8007:8000"
-    depends_on:
-      - mysql
-      - mongodb
-      - redis
-      - kafka
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
-
-  notification-service:
-    build:
-      context: ./services/notification-service
-      dockerfile: Dockerfile
-    container_name: nutrilogic-notification-service
-    environment:
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
-      - REDIS_URL=redis://redis:6379
-      - AWS_SNS_REGION=us-east-1
-      - AWS_ACCESS_KEY_ID=your-aws-access-key
-      - AWS_SECRET_ACCESS_KEY=your-aws-secret-key
-      - SLACK_BOT_TOKEN=your-slack-bot-token
-      - SLACK_WEBHOOK_URL=your-slack-webhook-url
-    ports:
-      - "8008:8000"
-    depends_on:
-      - kafka
-      - redis
-    networks:
-      - nutrilogic-network
-    restart: unless-stopped
+  # Backend Microservices (기존 그대로) - 현재 주석 처리됨
+#  user-service:
+#    build:
+#      context: ./services/user-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-user-service
+#    environment:
+#      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
+#      - REDIS_URL=redis://redis:6379
+#      - JWT_SECRET=your-jwt-secret-key
+#      - KAKAO_CLIENT_ID=your-kakao-client-id
+#      - NAVER_CLIENT_ID=your-naver-client-id
+#      - GOOGLE_CLIENT_ID=your-google-client-id
+#    ports:
+#      - "8001:8000"
+#    depends_on:
+#      - mysql
+#      - redis
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
+#
+#  supplement-service:
+#    build:
+#      context: ./services/supplement-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-supplement-service
+#    environment:
+#      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
+#      - REDIS_URL=redis://redis:6379
+#    ports:
+#      - "8002:8000"
+#    depends_on:
+#      - mysql
+#      - redis
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
+#
+#  symptom-service:
+#    build:
+#      context: ./services/symptom-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-symptom-service
+#    environment:
+#      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
+#      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
+#      - REDIS_URL=redis://redis:6379
+#    ports:
+#      - "8003:8000"
+#    depends_on:
+#      - mysql
+#      - mongodb
+#      - redis
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
+#
+#  recommendation-service:
+#    build:
+#      context: ./services/recommendation-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-recommendation-service
+#    environment:
+#      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
+#      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
+#      - REDIS_URL=redis://redis:6379
+#      - OPENAI_API_KEY=your-openai-api-key
+#      - AWS_BEDROCK_REGION=us-east-1
+#      - AWS_ACCESS_KEY_ID=your-aws-access-key
+#      - AWS_SECRET_ACCESS_KEY=your-aws-secret-key
+#    ports:
+#      - "8004:8000"
+#    depends_on:
+#      - mysql
+#      - mongodb
+#      - redis
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
+#
+#  safety-service:
+#    build:
+#      context: ./services/safety-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-safety-service
+#    environment:
+#      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
+#      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
+#      - REDIS_URL=redis://redis:6379
+#    ports:
+#      - "8005:8000"
+#    depends_on:
+#      - mysql
+#      - mongodb
+#      - redis
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
+#
+#  search-service:
+#    build:
+#      context: ./services/search-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-search-service
+#    environment:
+#      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
+#      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
+#      - REDIS_URL=redis://redis:6379
+#      - ELASTICSEARCH_URL=http://elasticsearch:9200
+#    ports:
+#      - "8006:8000"
+#    depends_on:
+#      - mysql
+#      - mongodb
+#      - redis
+#      - elasticsearch
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
+#
+#  review-service:
+#    build:
+#      context: ./services/review-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-review-service
+#    environment:
+#      - DATABASE_URL=mysql://nutrilogic:nutrilogic123@mysql:3306/nutrilogic
+#      - MONGODB_URL=mongodb://admin:adminpassword@mongodb:27017/nutrilogic?authSource=admin
+#      - REDIS_URL=redis://redis:6379
+#      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+#    ports:
+#      - "8007:8000"
+#    depends_on:
+#      - mysql
+#      - mongodb
+#      - redis
+#      - kafka
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
+#
+#  notification-service:
+#    build:
+#      context: ./services/notification-service
+#      dockerfile: Dockerfile
+#    container_name: nutrilogic-notification-service
+#    environment:
+#      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+#      - REDIS_URL=redis://redis:6379
+#      - AWS_SNS_REGION=us-east-1
+#      - AWS_ACCESS_KEY_ID=your-aws-access-key
+#      - AWS_SECRET_ACCESS_KEY=your-aws-secret-key
+#      - SLACK_BOT_TOKEN=your-slack-bot-token
+#      - SLACK_WEBHOOK_URL=your-slack-webhook-url
+#    ports:
+#      - "8008:8000"
+#    depends_on:
+#      - kafka
+#      - redis
+#    networks:
+#      - nutrilogic-network
+#    restart: unless-stopped
 
   # API Gateway
 #  api-gateway:
@@ -315,7 +324,7 @@ services:
 
   # Search Engine
   elasticsearch:
-    image: elasticsearch:9.0.2
+    image: elasticsearch:8.15.0
     container_name: nutrilogic-elasticsearch
     environment:
       - discovery.type=single-node
@@ -324,14 +333,31 @@ services:
     ports:
       - "9200:9200"
     volumes:
-      - elasticsearch_data:/usr/share/elasticsearch/data
+      - /home/nutrilogic/nutrilogic/docker/elasticsearch/data:/usr/share/elasticsearch/data
+    networks:
+      - nutrilogic-network
+    restart: unless-stopped
+
+  kibana:
+    image: kibana:8.15.0
+    container_name: nutrilogic-kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - SERVER_NAME=kibana
+      - SERVER_HOST=0.0.0.0
+    ports:
+      - "5601:5601"
+    volumes:
+      - /home/nutrilogic/nutrilogic/docker/kibana/data:/usr/share/kibana/data
+    depends_on:
+      - elasticsearch
     networks:
       - nutrilogic-network
     restart: unless-stopped
 
   # Logging
   fluent-bit:
-    image: fluent/fluent-bit:latest
+    image: fluent/fluent-bit:3.1.9
     container_name: nutrilogic-fluent-bit
     ports:
       - "24224:24224"
@@ -339,6 +365,8 @@ services:
     volumes:
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /home/nutrilogic/nutrilogic/docker/fluent-bit/config:/fluent-bit/etc:ro
+      - /home/nutrilogic/nutrilogic/docker/fluent-bit/logs:/fluent-bit/logs
     environment:
       - FLB_LOG_LEVEL=info
     command: >
@@ -361,8 +389,8 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus_data:/prometheus
+      - /home/nutrilogic/nutrilogic/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - /home/nutrilogic/nutrilogic/docker/prometheus/data:/prometheus
     networks:
       - nutrilogic-network
     restart: unless-stopped
@@ -375,9 +403,9 @@ services:
     ports:
       - "3001:3000"
     volumes:
-      - grafana_data:/var/lib/grafana
-      - ./docker/grafana/dashboards:/etc/grafana/provisioning/dashboards
-      - ./docker/grafana/datasources:/etc/grafana/provisioning/datasources
+      - /home/nutrilogic/nutrilogic/docker/grafana/data:/var/lib/grafana
+      - /home/nutrilogic/nutrilogic/docker/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - /home/nutrilogic/nutrilogic/docker/grafana/datasources:/etc/grafana/provisioning/datasources:ro
     depends_on:
       - prometheus
     networks:
@@ -424,15 +452,6 @@ services:
     networks:
       - nutrilogic-network
     restart: unless-stopped
-
-volumes:
-  mysql_data:
-  mongodb_data:
-  redis_data:
-  kafka_data:
-  elasticsearch_data:
-  prometheus_data:
-  grafana_data:
 
 networks:
   nutrilogic-network:
