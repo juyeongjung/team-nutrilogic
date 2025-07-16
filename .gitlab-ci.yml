@@ -513,6 +513,15 @@ build-custom-nginx:
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
   script:
+    - |
+      # Nginx 관련 파일 변경사항 확인
+      if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/nginx/"; then
+        echo "🏗️ Nginx files changed, building custom Nginx image..."
+      else
+        echo "⏭️ No Nginx changes detected, skipping build"
+        exit 0
+      fi
+
     - echo "🏗️ Building custom Nginx image..."
     
     # Nginx용 Dockerfile 생성
@@ -566,6 +575,15 @@ build-custom-backend:
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
   script:
+    - |
+      # Prometheus 관련 파일 변경사항 확인
+      if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/prometheus/"; then
+        echo "🏗️ Prometheus files changed, building custom Prometheus image..."
+      else
+        echo "⏭️ No Prometheus changes detected, skipping build"
+        exit 0
+      fi
+
     - echo "🏗️ Building custom Backend image..."
     
     # Backend용 Dockerfile 생성
@@ -649,6 +667,15 @@ build-custom-fluent-bit:
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
   script:
+    - |
+      # Fluent Bit 관련 파일 변경사항 확인
+      if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/fluent-bit/"; then
+        echo "🏗️ Fluent Bit files changed, building custom Fluent Bit image..."
+      else
+        echo "⏭️ No Fluent Bit changes detected, skipping build"
+        exit 0
+      fi
+
     - echo "🏗️ Building custom Fluent Bit image..."
     
     # Fluent Bit용 Dockerfile 생성
@@ -697,6 +724,15 @@ build-custom-fluent-bit:
 #   before_script:
 #     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
 #   script:
+#     - |
+#       # Prometheus 관련 파일 변경사항 확인
+#       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/prometheus/"; then
+#         echo "🏗️ Prometheus files changed, building custom Prometheus image..."
+#       else
+#         echo "⏭️ No Prometheus changes detected, skipping build"
+#         exit 0
+#       fi
+
 #     - echo "🏗️ Building custom Prometheus image..."
     
 #     # Prometheus용 Dockerfile 생성
@@ -748,6 +784,15 @@ build-custom-fluent-bit:
 #   before_script:
 #     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
 #   script:
+#     - |
+#       # Grafana 관련 파일 변경사항 확인
+#       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/grafana/"; then
+#         echo "🏗️ Grafana files changed, building custom Grafana image..."
+#       else
+#         echo "⏭️ No Grafana changes detected, skipping build"
+#         exit 0
+#       fi
+
 #     - echo "🏗️ Building custom Grafana image..."
     
 #     # Grafana용 Dockerfile 생성
