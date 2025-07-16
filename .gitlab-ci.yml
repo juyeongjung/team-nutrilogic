@@ -215,8 +215,12 @@ test-messaging-search:
       
       # Elasticsearch 시작 대기 (더 길게)
       echo "Waiting for Elasticsearch to start (this may take several minutes)..."
-      for i in {1..120}; do
-        echo "Attempt $i/120: Checking Elasticsearch readiness..."
+      COUNTER=0
+      MAX_ATTEMPTS=120
+      
+      while [ $COUNTER -lt $MAX_ATTEMPTS ]; do
+        COUNTER=$((COUNTER + 1))
+        echo "Attempt $COUNTER/$MAX_ATTEMPTS: Checking Elasticsearch readiness..."
         
         # Elasticsearch 상태 확인
         if docker run --rm --network test-network curlimages/curl:latest \
@@ -225,22 +229,23 @@ test-messaging-search:
           break
         fi
         
-        remainder=$((i - (i/20)*20))
-        if [ $remainder -eq 0 ]; then
+        # 20번마다 로그 확인
+        if [ $((COUNTER % 20)) -eq 0 ]; then
           echo "--- Elasticsearch logs (last 10 lines) ---"
           docker logs --tail 10 test-elasticsearch 2>/dev/null || echo "No logs yet"
           echo "--- End logs ---"
         fi
         
-        if [ $i -eq 120 ]; then
-          echo "❌ Elasticsearch failed to start within 10 minutes"
-          echo "Final logs:"
-          docker logs test-elasticsearch 2>/dev/null || echo "No logs available"
-          exit 1
-        fi
-        
         sleep 5
       done
+      
+      # 타임아웃 체크
+      if [ $COUNTER -eq $MAX_ATTEMPTS ]; then
+        echo "❌ Elasticsearch failed to start within 10 minutes"
+        echo "Final logs:"
+        docker logs test-elasticsearch 2>/dev/null || echo "No logs available"
+        exit 1
+      fi
       
       # 추가 상태 확인
       echo "Checking Elasticsearch cluster health..."
