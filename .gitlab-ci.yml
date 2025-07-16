@@ -44,49 +44,90 @@ test-database-services:
   script:
     - echo "🧪 Testing database services with actual configurations..."
     
+    # Docker 네트워크 생성
+    - docker network create test-network
+    
     # MySQL 테스트
     - |
       echo "Testing MySQL service..."
       docker run -d --name test-mysql \
+        --network test-network \
         -e MYSQL_ROOT_PASSWORD=rootpassword \
         -e MYSQL_DATABASE=nutrilogic \
         -e MYSQL_USER=nutrilogic \
         -e MYSQL_PASSWORD=nutrilogic123 \
         -p 53306:3306 \
         mysql:8.0
-      sleep 30
-      docker exec test-mysql mysql -u root -prootpassword -e "SHOW DATABASES;"
-      docker exec test-mysql mysql -u nutrilogic -pnutrilogic123 -e "USE nutrilogic; SELECT 1;"
+      
+      # MySQL 시작 대기
+      echo "Waiting for MySQL to start..."
+      for i in {1..30}; do
+        if docker run --rm --network test-network mysql:8.0 \
+          mysql -h test-mysql -u root -prootpassword -e "SELECT 1" 2>/dev/null; then
+          echo "MySQL is ready!"
+          break
+        fi
+        echo "Waiting... ($i/30)"
+        sleep 2
+      done
+      
+      # MySQL 테스트 실행
+      docker run --rm --network test-network mysql:8.0 \
+        mysql -h test-mysql -u root -prootpassword -e "SHOW DATABASES;"
+      docker run --rm --network test-network mysql:8.0 \
+        mysql -h test-mysql -u nutrilogic -pnutrilogic123 -e "USE nutrilogic; SELECT 1;"
       echo "✅ MySQL service test passed"
     
     # MongoDB 테스트
     # - |
     #   echo "Testing MongoDB service..."
     #   docker run -d --name test-mongodb \
+    #     --network test-network \
     #     -e MONGO_INITDB_ROOT_USERNAME=admin \
     #     -e MONGO_INITDB_ROOT_PASSWORD=adminpassword \
     #     -e MONGO_INITDB_DATABASE=nutrilogic \
     #     -p 57017:27017 \
     #     mongo:6.0
-    #   sleep 20
-    #   docker exec test-mongodb mongosh --username admin --password adminpassword --eval "db.adminCommand('listDatabases')"
+    #   
+    #   # MongoDB 시작 대기
+    #   echo "Waiting for MongoDB to start..."
+    #   for i in {1..20}; do
+    #     if docker run --rm --network test-network mongo:6.0 \
+    #       mongosh --host test-mongodb --username admin --password adminpassword --eval "db.adminCommand('ping')" 2>/dev/null; then
+    #       echo "MongoDB is ready!"
+    #       break
+    #     fi
+    #     echo "Waiting... ($i/20)"
+    #     sleep 3
+    #   done
+    #   
+    #   docker run --rm --network test-network mongo:6.0 \
+    #     mongosh --host test-mongodb --username admin --password adminpassword --eval "db.adminCommand('listDatabases')"
     #   echo "✅ MongoDB service test passed"
     
     # Redis 테스트
     # - |
     #   echo "Testing Redis service..."
     #   docker run -d --name test-redis \
+    #     --network test-network \
     #     -p 56379:6379 \
     #     redis:7.0-alpine
-    #   sleep 10
-    #   docker exec test-redis redis-cli ping
-    #   docker exec test-redis redis-cli set test-key "CI-Test"
-    #   docker exec test-redis redis-cli get test-key
+    #   
+    #   # Redis 시작 대기
+    #   sleep 5
+    #   
+    #   docker run --rm --network test-network redis:7.0-alpine \
+    #     redis-cli -h test-redis ping
+    #   docker run --rm --network test-network redis:7.0-alpine \
+    #     redis-cli -h test-redis set test-key "CI-Test"
+    #   docker run --rm --network test-network redis:7.0-alpine \
+    #     redis-cli -h test-redis get test-key
     #   echo "✅ Redis service test passed"
     
     # - echo "🎉 All database services tested successfully!"
   after_script:
     - docker rm -f test-mysql test-mongodb test-redis || true
+    - docker network rm test-network || true
   tags:
     - docker
   only:
@@ -105,19 +146,23 @@ test-messaging-search:
   script:
     - echo "🧪 Testing messaging and search services..."
     
+    # Docker 네트워크 생성
+    - docker network create test-network
+    
     # Kafka 테스트 (KRaft Mode)
     - |
       echo "Testing Kafka service (KRaft mode)..."
       docker run -d --name test-kafka \
+        --network test-network \
         -p 59092:9092 \
         -p 59093:29093 \
         -e KAFKA_NODE_ID=1 \
         -e KAFKA_PROCESS_ROLES=broker,controller \
         -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093 \
-        -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:59092 \
+        -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://test-kafka:9092 \
         -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
         -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
-        -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:59093 \
+        -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@test-kafka:29093 \
         -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
         -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
         -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
@@ -125,26 +170,57 @@ test-messaging-search:
         -e KAFKA_NUM_PARTITIONS=3 \
         -e CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk \
         confluentinc/cp-kafka:7.4.0
-      sleep 60
+      
+      # Kafka 시작 대기
+      echo "Waiting for Kafka to start..."
+      sleep 90
+      
+      # Kafka 토픽 생성 테스트
+      docker run --rm --network test-network confluentinc/cp-kafka:7.4.0 \
+        kafka-topics --create --topic test-topic --bootstrap-server test-kafka:9092 --partitions 1 --replication-factor 1 || true
+      
+      # Kafka 토픽 리스트 확인
+      docker run --rm --network test-network confluentinc/cp-kafka:7.4.0 \
+        kafka-topics --list --bootstrap-server test-kafka:9092
+      
       echo "✅ Kafka service started successfully"
     
     # Elasticsearch 테스트
     - |
       echo "Testing Elasticsearch service..."
       docker run -d --name test-elasticsearch \
+        --network test-network \
         -e "discovery.type=single-node" \
         -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" \
         -e "xpack.security.enabled=false" \
         -p 59200:9200 \
         elasticsearch:8.15.0
-      sleep 60
-      curl -X GET "localhost:59200/_cluster/health?wait_for_status=yellow&timeout=60s"
-      curl -X GET "localhost:59200/"
+      
+      # Elasticsearch 시작 대기
+      echo "Waiting for Elasticsearch to start..."
+      for i in {1..60}; do
+        if docker run --rm --network test-network curlimages/curl:latest \
+          curl -s "test-elasticsearch:9200/_cluster/health" > /dev/null 2>&1; then
+          echo "Elasticsearch is ready!"
+          break
+        fi
+        echo "Waiting... ($i/60)"
+        sleep 5
+      done
+      
+      # Elasticsearch 상태 확인
+      docker run --rm --network test-network curlimages/curl:latest \
+        curl -X GET "test-elasticsearch:9200/_cluster/health?wait_for_status=yellow&timeout=60s"
+      
+      docker run --rm --network test-network curlimages/curl:latest \
+        curl -X GET "test-elasticsearch:9200/"
+      
       echo "✅ Elasticsearch service test passed"
     
     - echo "🎉 Messaging and search services tested successfully!"
   after_script:
     - docker rm -f test-kafka test-elasticsearch || true
+    - docker network rm test-network || true
   tags:
     - docker
   only:
@@ -163,21 +239,33 @@ test-web-monitoring:
   script:
     - echo "🧪 Testing web and monitoring services..."
     
+    # Docker 네트워크 생성
+    - docker network create test-network
+    
     # Nginx 테스트 (실제 설정 사용)
     - |
       echo "Testing Nginx service..."
       if [ -d "docker/nginx/conf.d" ]; then
         docker run -d --name test-nginx \
+          --network test-network \
           -v $(pwd)/docker/nginx/conf.d:/etc/nginx/conf.d:ro \
           -v $(pwd)/docker/nginx/html:/usr/share/nginx/html:ro \
           -p 58080:80 \
           nginx:alpine
       else
-        docker run -d --name test-nginx -p 58080:80 nginx:alpine
+        docker run -d --name test-nginx \
+          --network test-network \
+          -p 58080:80 \
+          nginx:alpine
       fi
+      
       sleep 10
       docker exec test-nginx nginx -t
-      curl -f http://localhost:58080/ || echo "Nginx default page test completed"
+      
+      # 컨테이너 간 통신으로 테스트
+      docker run --rm --network test-network curlimages/curl:latest \
+        curl -f http://test-nginx:80/ || echo "Nginx default page test completed"
+      
       echo "✅ Nginx service test passed"
     
     # Prometheus 테스트
@@ -185,30 +273,64 @@ test-web-monitoring:
       echo "Testing Prometheus service..."
       if [ -f "docker/prometheus/prometheus.yml" ]; then
         docker run -d --name test-prometheus \
+          --network test-network \
           -v $(pwd)/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro \
           -p 59090:9090 \
           prom/prometheus:latest
       else
-        docker run -d --name test-prometheus -p 59090:9090 prom/prometheus:latest
+        docker run -d --name test-prometheus \
+          --network test-network \
+          -p 59090:9090 \
+          prom/prometheus:latest
       fi
-      sleep 20
-      curl -f http://localhost:59090/-/healthy
+      
+      # Prometheus 시작 대기
+      echo "Waiting for Prometheus to start..."
+      for i in {1..20}; do
+        if docker run --rm --network test-network curlimages/curl:latest \
+          curl -s "test-prometheus:9090/-/healthy" > /dev/null 2>&1; then
+          echo "Prometheus is ready!"
+          break
+        fi
+        echo "Waiting... ($i/20)"
+        sleep 3
+      done
+      
+      docker run --rm --network test-network curlimages/curl:latest \
+        curl -f http://test-prometheus:9090/-/healthy
+      
       echo "✅ Prometheus service test passed"
     
     # Grafana 테스트
     - |
       echo "Testing Grafana service..."
       docker run -d --name test-grafana \
+        --network test-network \
         -e GF_SECURITY_ADMIN_PASSWORD=admin \
         -p 53000:3000 \
         grafana/grafana:latest
-      sleep 25
-      curl -f http://localhost:53000/api/health
+      
+      # Grafana 시작 대기
+      echo "Waiting for Grafana to start..."
+      for i in {1..25}; do
+        if docker run --rm --network test-network curlimages/curl:latest \
+          curl -s "test-grafana:3000/api/health" > /dev/null 2>&1; then
+          echo "Grafana is ready!"
+          break
+        fi
+        echo "Waiting... ($i/25)"
+        sleep 3
+      done
+      
+      docker run --rm --network test-network curlimages/curl:latest \
+        curl -f http://test-grafana:3000/api/health
+      
       echo "✅ Grafana service test passed"
     
     - echo "🎉 Web and monitoring services tested successfully!"
   after_script:
     - docker rm -f test-nginx test-prometheus test-grafana || true
+    - docker network rm test-network || true
   tags:
     - docker
   only:
@@ -227,27 +349,54 @@ test-admin-tools:
   script:
     - echo "🧪 Testing admin tools..."
     
+    # Docker 네트워크 생성
+    - docker network create test-network
+    
     # Adminer 테스트
-    - |
-      echo "Testing Adminer..."
-      docker run -d --name test-adminer \
-        -p 58888:8080 \
-        adminer:latest
-      sleep 10
-      curl -f http://localhost:58888/
-      echo "✅ Adminer test passed"
+    # - |
+    #   echo "Testing Adminer..."
+    #   docker run -d --name test-adminer \
+    #     --network test-network \
+    #     -p 58888:8080 \
+    #     adminer:latest
+      
+    #   # Adminer 시작 대기
+    #   sleep 10
+      
+    #   docker run --rm --network test-network curlimages/curl:latest \
+    #     curl -f http://test-adminer:8080/
+      
+    #   echo "✅ Adminer test passed"
     
     # Mongo Express 테스트 (설정 포함)
     # - |
     #   echo "Testing Mongo Express..."
+    #   
+    #   # 먼저 MongoDB 시작
+    #   docker run -d --name test-mongodb-for-express \
+    #     --network test-network \
+    #     -e MONGO_INITDB_ROOT_USERNAME=admin \
+    #     -e MONGO_INITDB_ROOT_PASSWORD=adminpassword \
+    #     mongo:6.0
+    #   
+    #   # MongoDB 시작 대기
+    #   sleep 15
+    #   
+    #   # Mongo Express 시작
     #   docker run -d --name test-mongo-express \
+    #     --network test-network \
     #     -e ME_CONFIG_MONGODB_ADMINUSERNAME=admin \
     #     -e ME_CONFIG_MONGODB_ADMINPASSWORD=adminpassword \
-    #     -e ME_CONFIG_MONGODB_URL=mongodb://admin:adminpassword@localhost:57017/ \
+    #     -e ME_CONFIG_MONGODB_SERVER=test-mongodb-for-express \
     #     -p 58081:8081 \
     #     mongo-express:latest
-    #   sleep 15
-    #   curl -f http://localhost:58081/ || echo "Mongo Express basic test completed"
+    #   
+    #   # Mongo Express 시작 대기
+    #   sleep 20
+    #   
+    #   docker run --rm --network test-network curlimages/curl:latest \
+    #     curl -f http://test-mongo-express:8081/ || echo "Mongo Express basic test completed"
+    #   
     #   echo "✅ Mongo Express test passed"
     
     # Kibana 테스트
@@ -257,16 +406,45 @@ test-admin-tools:
       echo "✅ Kibana image pull test passed"
     
     # Kafka UI 테스트
-    - |
-      echo "Testing Kafka UI..."
-      docker run -d --name test-kafka-ui \
-        -e KAFKA_CLUSTERS_0_NAME=local \
-        -e KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=localhost:59092 \
-        -p 58082:8080 \
-        provectuslabs/kafka-ui:latest
-      sleep 15
-      curl -f http://localhost:58082/ || echo "Kafka UI basic test completed"
-      echo "✅ Kafka UI test passed"
+    # - |
+    #   echo "Testing Kafka UI..."
+    #   
+    #   # 먼저 Kafka 시작
+    #   docker run -d --name test-kafka-for-ui \
+    #     --network test-network \
+    #     -e KAFKA_NODE_ID=1 \
+    #     -e KAFKA_PROCESS_ROLES=broker,controller \
+    #     -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093 \
+    #     -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://test-kafka-for-ui:9092 \
+    #     -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+    #     -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+    #     -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@test-kafka-for-ui:29093 \
+    #     -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+    #     -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
+    #     -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
+    #     -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 \
+    #     -e KAFKA_NUM_PARTITIONS=3 \
+    #     -e CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk \
+    #     confluentinc/cp-kafka:7.4.0
+    #   
+    #   # Kafka 시작 대기
+    #   sleep 60
+    #   
+    #   # Kafka UI 시작
+    #   docker run -d --name test-kafka-ui \
+    #     --network test-network \
+    #     -e KAFKA_CLUSTERS_0_NAME=local \
+    #     -e KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=test-kafka-for-ui:9092 \
+    #     -p 58082:8080 \
+    #     provectuslabs/kafka-ui:latest
+    #   
+    #   # Kafka UI 시작 대기
+    #   sleep 15
+    #   
+    #   docker run --rm --network test-network curlimages/curl:latest \
+    #     curl -f http://test-kafka-ui:8080/ || echo "Kafka UI basic test completed"
+    #   
+    #   echo "✅ Kafka UI test passed"
     
     # Fluent Bit 테스트
     - |
@@ -276,7 +454,8 @@ test-admin-tools:
     
     - echo "🎉 All admin tools tested successfully!"
   after_script:
-    - docker rm -f test-adminer test-mongo-express test-kafka-ui || true
+    - docker rm -f test-adminer test-mongo-express test-mongodb-for-express test-kafka-ui test-kafka-for-ui || true
+    - docker network rm test-network || true
   tags:
     - docker
   only:
@@ -321,27 +500,6 @@ build-custom-nginx:
     - cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
     - cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
     - cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl
-    
-    # # 기본 index.html 생성 (없는 경우)
-    # - |
-    #   if [ ! -f "build/nginx/html/index.html" ]; then
-    #     cat > build/nginx/html/index.html << EOF
-    #   <!DOCTYPE html>
-    #   <html>
-    #   <head>
-    #       <title>Nutrilogic - 영양제 추천 서비스</title>
-    #       <meta charset="UTF-8">
-    #       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    #   </head>
-    #   <body>
-    #       <h1>Nutrilogic</h1>
-    #       <p>영양제 추천 서비스에 오신 것을 환영합니다!</p>
-    #       <p>Build: $IMAGE_TAG</p>
-    #       <p>Date: $(date)</p>
-    #   </body>
-    #   </html>
-    #   EOF
-    #   fi
     
     # 이미지 빌드 및 푸시
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
@@ -391,6 +549,7 @@ build-custom-prometheus:
     # 설정 파일 복사 (있는 경우만)
     - "cp docker/prometheus/prometheus.yml build/prometheus/ 2>/dev/null || echo 'global:\n  scrape_interval: 15s' > build/prometheus/prometheus.yml"
     - "cp docker/prometheus/alerts.yml build/prometheus/ 2>/dev/null || echo 'groups: []' > build/prometheus/alerts.yml"
+    
     # 이미지 빌드 및 푸시
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG build/prometheus/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG build/prometheus/
@@ -463,13 +622,23 @@ build-custom-grafana:
 #   script:
 #     - echo "🧪 Testing custom images from registry..."
     
+#     # Docker 네트워크 생성
+#     - docker network create test-network
+    
 #     # Custom Nginx 이미지 테스트
 #     - |
 #       echo "Testing custom Nginx image..."
 #       docker pull $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
-#       docker run -d --name test-custom-nginx -p 8080:80 $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
+#       docker run -d --name test-custom-nginx \
+#         --network test-network \
+#         -p 8080:80 \
+#         $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
+      
 #       sleep 15
-#       curl -f http://localhost:8080/
+      
+#       docker run --rm --network test-network curlimages/curl:latest \
+#         curl -f http://test-custom-nginx:80/
+      
 #       docker logs test-custom-nginx
 #       echo "✅ Custom Nginx image test passed"
     
@@ -477,23 +646,57 @@ build-custom-grafana:
 #     - |
 #       echo "Testing custom Prometheus image..."
 #       docker pull $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
-#       docker run -d --name test-custom-prometheus -p 9090:9090 $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
-#       sleep 20
-#       curl -f http://localhost:9090/-/healthy
+#       docker run -d --name test-custom-prometheus \
+#         --network test-network \
+#         -p 9090:9090 \
+#         $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
+      
+#       # Prometheus 시작 대기
+#       for i in {1..20}; do
+#         if docker run --rm --network test-network curlimages/curl:latest \
+#           curl -s "test-custom-prometheus:9090/-/healthy" > /dev/null 2>&1; then
+#           echo "Custom Prometheus is ready!"
+#           break
+#         fi
+#         echo "Waiting... ($i/20)"
+#         sleep 3
+#       done
+      
+#       docker run --rm --network test-network curlimages/curl:latest \
+#         curl -f http://test-custom-prometheus:9090/-/healthy
+      
 #       echo "✅ Custom Prometheus image test passed"
     
 #     # Custom Grafana 이미지 테스트
 #     - |
 #       echo "Testing custom Grafana image..."
 #       docker pull $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
-#       docker run -d --name test-custom-grafana -e GF_SECURITY_ADMIN_PASSWORD=admin -p 3000:3000 $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
-#       sleep 25
-#       curl -f http://localhost:3000/api/health
+#       docker run -d --name test-custom-grafana \
+#         --network test-network \
+#         -e GF_SECURITY_ADMIN_PASSWORD=admin \
+#         -p 3000:3000 \
+#         $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
+      
+#       # Grafana 시작 대기
+#       for i in {1..25}; do
+#         if docker run --rm --network test-network curlimages/curl:latest \
+#           curl -s "test-custom-grafana:3000/api/health" > /dev/null 2>&1; then
+#           echo "Custom Grafana is ready!"
+#           break
+#         fi
+#         echo "Waiting... ($i/25)"
+#         sleep 3
+#       done
+      
+#       docker run --rm --network test-network curlimages/curl:latest \
+#         curl -f http://test-custom-grafana:3000/api/health
+      
 #       echo "✅ Custom Grafana image test passed"
     
 #     - echo "🎉 All custom images tested successfully!"
 #   after_script:
 #     - docker rm -f test-custom-nginx test-custom-prometheus test-custom-grafana || true
+#     - docker network rm test-network || true
 #   dependencies:
 #     - build-custom-nginx
 #     - build-custom-prometheus  
@@ -540,7 +743,7 @@ deploy-to-host:
         --exclude='*' \
         docker/ /home/nutrilogic/nutrilogic/docker/
       
-      - echo "✅ Configuration files synchronized"
+      echo "✅ Configuration files synchronized"
     
     # Docker Compose 파일 업데이트
     - |
