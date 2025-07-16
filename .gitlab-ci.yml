@@ -518,7 +518,7 @@ build-custom-nginx:
     # Nginx용 Dockerfile 생성
     - mkdir -p build/nginx
     - |
-      cat > build/nginx/Dockerfile << EOF
+      cat > build/nginx/Dockerfile << 'EOF'
       FROM nginx:alpine
       
       # 실제 설정 파일 복사
@@ -531,11 +531,13 @@ build-custom-nginx:
       
       # 빌드 정보 레이블
       LABEL nutrilogic.service="nginx"
-      LABEL nutrilogic.version="$IMAGE_TAG"
-      LABEL nutrilogic.build.date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      LABEL nutrilogic.build.date="2024-01-01"
       
       EXPOSE 80 443
       EOF
+    
+    # 빌드 정보 레이블을 별도로 추가
+    - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
     
     # 설정 파일 복사 (있는 경우만)
     - cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
@@ -556,7 +558,7 @@ build-custom-nginx:
     - develop
     - dev
 
-build-custom-prometheus:
+build-custom-fluent-bit:
   stage: build-images
   image: docker:latest
   services:
@@ -564,40 +566,37 @@ build-custom-prometheus:
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
   script:
-    - echo "🏗️ Building custom Prometheus image..."
+    - echo "🏗️ Building custom Fluent Bit image..."
     
-    # Prometheus용 Dockerfile 생성
-    - mkdir -p build/prometheus
+    # Fluent Bit용 Dockerfile 생성
+    - mkdir -p build/fluent-bit
     - |
-      cat > build/prometheus/Dockerfile << EOF
-      FROM prom/prometheus:latest
+      cat > build/fluent-bit/Dockerfile << 'EOF'
+      FROM fluent/fluent-bit:3.1.9
       
-      # 실제 설정 파일 복사
-      COPY prometheus.yml /etc/prometheus/prometheus.yml 2>/dev/null || echo "Using default config"
-      COPY alerts.yml /etc/prometheus/alerts.yml 2>/dev/null || echo "No custom alerts"
-      
-      # 설정 검증
-      RUN promtool check config /etc/prometheus/prometheus.yml
+      # 실제 설정 파일 복사 (config 디렉토리만)
+      COPY config/ /fluent-bit/etc/ 2>/dev/null || echo "No custom config files"
       
       # 빌드 정보 레이블
-      LABEL nutrilogic.service="prometheus"
-      LABEL nutrilogic.version="$IMAGE_TAG"
-      LABEL nutrilogic.build.date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      LABEL nutrilogic.service="fluent-bit"
+      LABEL nutrilogic.build.date="2024-01-01"
       
-      EXPOSE 9090
+      EXPOSE 2020
       EOF
     
-    # 설정 파일 복사 (있는 경우만)
-    - "cp docker/prometheus/prometheus.yml build/prometheus/ 2>/dev/null || echo 'global:\n  scrape_interval: 15s' > build/prometheus/prometheus.yml"
-    - "cp docker/prometheus/alerts.yml build/prometheus/ 2>/dev/null || echo 'groups: []' > build/prometheus/alerts.yml"
+    # 빌드 정보 레이블을 별도로 추가
+    - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/fluent-bit/Dockerfile
+    
+    # 설정 파일 복사 (config 디렉토리만)
+    - cp -r fluent-bit/config build/fluent-bit/ 2>/dev/null || mkdir -p build/fluent-bit/config
     
     # 이미지 빌드 및 푸시
-    - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG build/prometheus/
-    - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG build/prometheus/
-    - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG
-    - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$IMAGE_TAG build/fluent-bit/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$LATEST_TAG build/fluent-bit/
+    - docker push $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$LATEST_TAG
     
-    - echo "✅ Custom Prometheus image built and pushed!"
+    - echo "✅ Custom Fluent Bit image built and pushed!"
   tags:
     - docker
   only:
@@ -605,51 +604,104 @@ build-custom-prometheus:
     - develop
     - dev
 
-build-custom-grafana:
-  stage: build-images
-  image: docker:latest
-  services:
-    - docker:dind
-  before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-  script:
-    - echo "🏗️ Building custom Grafana image..."
+# build-custom-prometheus:
+#   stage: build-images
+#   image: docker:latest
+#   services:
+#     - docker:dind
+#   before_script:
+#     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+#   script:
+#     - echo "🏗️ Building custom Prometheus image..."
     
-    # Grafana용 Dockerfile 생성
-    - mkdir -p build/grafana
-    - |
-      cat > build/grafana/Dockerfile << EOF
-      FROM grafana/grafana:latest
+#     # Prometheus용 Dockerfile 생성
+#     - mkdir -p build/prometheus
+#     - |
+#       cat > build/prometheus/Dockerfile << 'EOF'
+#       FROM prom/prometheus:latest
       
-      # 실제 설정 파일 복사
-      COPY dashboards/ /etc/grafana/provisioning/dashboards/ 2>/dev/null || echo "No custom dashboards"
-      COPY datasources/ /etc/grafana/provisioning/datasources/ 2>/dev/null || echo "No custom datasources"
+#       # 실제 설정 파일 복사
+#       COPY prometheus.yml /etc/prometheus/prometheus.yml 2>/dev/null || echo "Using default config"
+#       COPY alerts.yml /etc/prometheus/alerts.yml 2>/dev/null || echo "No custom alerts"
       
-      # 빌드 정보 레이블
-      LABEL nutrilogic.service="grafana"
-      LABEL nutrilogic.version="$IMAGE_TAG"
-      LABEL nutrilogic.build.date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+#       # 설정 검증
+#       RUN promtool check config /etc/prometheus/prometheus.yml
       
-      EXPOSE 3000
-      EOF
+#       # 빌드 정보 레이블
+#       LABEL nutrilogic.service="prometheus"
+#       LABEL nutrilogic.build.date="2024-01-01"
+      
+#       EXPOSE 9090
+#       EOF
     
-    # 설정 파일 복사 (있는 경우만)
-    - cp -r docker/grafana/dashboards build/grafana/ 2>/dev/null || mkdir -p build/grafana/dashboards
-    - cp -r docker/grafana/datasources build/grafana/ 2>/dev/null || mkdir -p build/grafana/datasources
+#     # 빌드 정보 레이블을 별도로 추가
+#     - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/prometheus/Dockerfile
     
-    # 이미지 빌드 및 푸시
-    - docker build -t $REGISTRY/$CI_PROJECT_PATH/grafana:$IMAGE_TAG build/grafana/
-    - docker build -t $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG build/grafana/
-    - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$IMAGE_TAG
-    - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
+#     # 설정 파일 복사 (있는 경우만)
+#     - "cp docker/prometheus/prometheus.yml build/prometheus/ 2>/dev/null || echo 'global:\n  scrape_interval: 15s' > build/prometheus/prometheus.yml"
+#     - "cp docker/prometheus/alerts.yml build/prometheus/ 2>/dev/null || echo 'groups: []' > build/prometheus/alerts.yml"
     
-    - echo "✅ Custom Grafana image built and pushed!"
-  tags:
-    - docker
-  only:
-    - main
-    - develop
-    - dev
+#     # 이미지 빌드 및 푸시
+#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG build/prometheus/
+#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG build/prometheus/
+#     - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG
+#     - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
+    
+#     - echo "✅ Custom Prometheus image built and pushed!"
+#   tags:
+#     - docker
+#   only:
+#     - main
+#     - develop
+#     - dev
+
+# build-custom-grafana:
+#   stage: build-images
+#   image: docker:latest
+#   services:
+#     - docker:dind
+#   before_script:
+#     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+#   script:
+#     - echo "🏗️ Building custom Grafana image..."
+    
+#     # Grafana용 Dockerfile 생성
+#     - mkdir -p build/grafana
+#     - |
+#       cat > build/grafana/Dockerfile << 'EOF'
+#       FROM grafana/grafana:latest
+      
+#       # 실제 설정 파일 복사
+#       COPY dashboards/ /etc/grafana/provisioning/dashboards/ 2>/dev/null || echo "No custom dashboards"
+#       COPY datasources/ /etc/grafana/provisioning/datasources/ 2>/dev/null || echo "No custom datasources"
+      
+#       # 빌드 정보 레이블
+#       LABEL nutrilogic.service="grafana"
+#       LABEL nutrilogic.build.date="2024-01-01"
+      
+#       EXPOSE 3000
+#       EOF
+    
+#     # 빌드 정보 레이블을 별도로 추가
+#     - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/grafana/Dockerfile
+    
+#     # 설정 파일 복사 (있는 경우만)
+#     - cp -r docker/grafana/dashboards build/grafana/ 2>/dev/null || mkdir -p build/grafana/dashboards
+#     - cp -r docker/grafana/datasources build/grafana/ 2>/dev/null || mkdir -p build/grafana/datasources
+    
+#     # 이미지 빌드 및 푸시
+#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/grafana:$IMAGE_TAG build/grafana/
+#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG build/grafana/
+#     - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$IMAGE_TAG
+#     - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
+    
+#     - echo "✅ Custom Grafana image built and pushed!"
+#   tags:
+#     - docker
+#   only:
+#     - main
+#     - develop
+#     - dev
 
 # ==================== TEST IMAGES STAGE ====================
 # test-custom-images:
