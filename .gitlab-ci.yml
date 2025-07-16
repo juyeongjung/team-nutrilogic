@@ -56,7 +56,7 @@ test-database-services:
         -e MYSQL_DATABASE=nutrilogic \
         -e MYSQL_USER=nutrilogic \
         -e MYSQL_PASSWORD=nutrilogic123 \
-        -p 53306:3306 \
+        -p 3306:3306 \
         mysql:8.0
       
       # MySQL 시작 대기
@@ -193,7 +193,7 @@ test-messaging-search:
         -e "discovery.type=single-node" \
         -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" \
         -e "xpack.security.enabled=false" \
-        -p 59200:9200 \
+        -p 9200:9200 \
         elasticsearch:8.15.0
       
       # Elasticsearch 시작 대기
