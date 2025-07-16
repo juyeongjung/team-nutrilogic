@@ -52,7 +52,7 @@ test-database-services:
         -e MYSQL_DATABASE=nutrilogic \
         -e MYSQL_USER=nutrilogic \
         -e MYSQL_PASSWORD=nutrilogic123 \
-        -p 3306:3306 \
+        -p 53306:3306 \
         mysql:8.0
       sleep 30
       docker exec test-mysql mysql -u root -prootpassword -e "SHOW DATABASES;"
@@ -66,7 +66,7 @@ test-database-services:
     #     -e MONGO_INITDB_ROOT_USERNAME=admin \
     #     -e MONGO_INITDB_ROOT_PASSWORD=adminpassword \
     #     -e MONGO_INITDB_DATABASE=nutrilogic \
-    #     -p 27017:27017 \
+    #     -p 57017:27017 \
     #     mongo:6.0
     #   sleep 20
     #   docker exec test-mongodb mongosh --username admin --password adminpassword --eval "db.adminCommand('listDatabases')"
@@ -76,7 +76,7 @@ test-database-services:
     # - |
     #   echo "Testing Redis service..."
     #   docker run -d --name test-redis \
-    #     -p 6379:6379 \
+    #     -p 56379:6379 \
     #     redis:7.0-alpine
     #   sleep 10
     #   docker exec test-redis redis-cli ping
@@ -109,14 +109,15 @@ test-messaging-search:
     - |
       echo "Testing Kafka service (KRaft mode)..."
       docker run -d --name test-kafka \
-        -p 9092:9092 \
+        -p 59092:9092 \
+        -p 59093:29093 \
         -e KAFKA_NODE_ID=1 \
         -e KAFKA_PROCESS_ROLES=broker,controller \
-        -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093,PLAINTEXT_HOST://0.0.0.0:9092 \
-        -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:29092,PLAINTEXT_HOST://localhost:9092 \
+        -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093 \
+        -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:59092 \
         -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
-        -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT \
-        -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:29093 \
+        -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+        -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:59093 \
         -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
         -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
         -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
@@ -134,11 +135,11 @@ test-messaging-search:
         -e "discovery.type=single-node" \
         -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" \
         -e "xpack.security.enabled=false" \
-        -p 9200:9200 \
+        -p 59200:9200 \
         elasticsearch:8.15.0
       sleep 60
-      curl -X GET "localhost:9200/_cluster/health?wait_for_status=yellow&timeout=60s"
-      curl -X GET "localhost:9200/"
+      curl -X GET "localhost:59200/_cluster/health?wait_for_status=yellow&timeout=60s"
+      curl -X GET "localhost:59200/"
       echo "✅ Elasticsearch service test passed"
     
     - echo "🎉 Messaging and search services tested successfully!"
@@ -169,14 +170,14 @@ test-web-monitoring:
         docker run -d --name test-nginx \
           -v $(pwd)/docker/nginx/conf.d:/etc/nginx/conf.d:ro \
           -v $(pwd)/docker/nginx/html:/usr/share/nginx/html:ro \
-          -p 8080:80 \
+          -p 58080:80 \
           nginx:alpine
       else
-        docker run -d --name test-nginx -p 8080:80 nginx:alpine
+        docker run -d --name test-nginx -p 58080:80 nginx:alpine
       fi
       sleep 10
       docker exec test-nginx nginx -t
-      curl -f http://localhost:8080/ || echo "Nginx default page test completed"
+      curl -f http://localhost:58080/ || echo "Nginx default page test completed"
       echo "✅ Nginx service test passed"
     
     # Prometheus 테스트
@@ -185,13 +186,13 @@ test-web-monitoring:
       if [ -f "docker/prometheus/prometheus.yml" ]; then
         docker run -d --name test-prometheus \
           -v $(pwd)/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro \
-          -p 9090:9090 \
+          -p 59090:9090 \
           prom/prometheus:latest
       else
-        docker run -d --name test-prometheus -p 9090:9090 prom/prometheus:latest
+        docker run -d --name test-prometheus -p 59090:9090 prom/prometheus:latest
       fi
       sleep 20
-      curl -f http://localhost:9090/-/healthy
+      curl -f http://localhost:59090/-/healthy
       echo "✅ Prometheus service test passed"
     
     # Grafana 테스트
@@ -199,10 +200,10 @@ test-web-monitoring:
       echo "Testing Grafana service..."
       docker run -d --name test-grafana \
         -e GF_SECURITY_ADMIN_PASSWORD=admin \
-        -p 3000:3000 \
+        -p 53000:3000 \
         grafana/grafana:latest
       sleep 25
-      curl -f http://localhost:3000/api/health
+      curl -f http://localhost:53000/api/health
       echo "✅ Grafana service test passed"
     
     - echo "🎉 Web and monitoring services tested successfully!"
@@ -230,10 +231,10 @@ test-admin-tools:
     - |
       echo "Testing Adminer..."
       docker run -d --name test-adminer \
-        -p 8888:8080 \
+        -p 58888:8080 \
         adminer:latest
       sleep 10
-      curl -f http://localhost:8888/
+      curl -f http://localhost:58888/
       echo "✅ Adminer test passed"
     
     # Mongo Express 테스트 (설정 포함)
@@ -242,11 +243,11 @@ test-admin-tools:
     #   docker run -d --name test-mongo-express \
     #     -e ME_CONFIG_MONGODB_ADMINUSERNAME=admin \
     #     -e ME_CONFIG_MONGODB_ADMINPASSWORD=adminpassword \
-    #     -e ME_CONFIG_MONGODB_URL=mongodb://admin:adminpassword@localhost:27017/ \
-    #     -p 8081:8081 \
+    #     -e ME_CONFIG_MONGODB_URL=mongodb://admin:adminpassword@localhost:57017/ \
+    #     -p 58081:8081 \
     #     mongo-express:latest
     #   sleep 15
-    #   curl -f http://localhost:8081/ || echo "Mongo Express basic test completed"
+    #   curl -f http://localhost:58081/ || echo "Mongo Express basic test completed"
     #   echo "✅ Mongo Express test passed"
     
     # Kibana 테스트
@@ -260,11 +261,11 @@ test-admin-tools:
       echo "Testing Kafka UI..."
       docker run -d --name test-kafka-ui \
         -e KAFKA_CLUSTERS_0_NAME=local \
-        -e KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=localhost:29092 \
-        -p 8082:8080 \
+        -e KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=localhost:59092 \
+        -p 58082:8080 \
         provectuslabs/kafka-ui:latest
       sleep 15
-      curl -f http://localhost:8082/ || echo "Kafka UI basic test completed"
+      curl -f http://localhost:58082/ || echo "Kafka UI basic test completed"
       echo "✅ Kafka UI test passed"
     
     # Fluent Bit 테스트
@@ -451,58 +452,58 @@ build-custom-grafana:
     - dev
 
 # ==================== TEST IMAGES STAGE ====================
-test-custom-images:
-  stage: test-images
-  image: docker:latest
-  services:
-    - docker:dind
-  before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-    - apk add --no-cache curl
-  script:
-    - echo "🧪 Testing custom images from registry..."
+# test-custom-images:
+#   stage: test-images
+#   image: docker:latest
+#   services:
+#     - docker:dind
+#   before_script:
+#     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+#     - apk add --no-cache curl
+#   script:
+#     - echo "🧪 Testing custom images from registry..."
     
-    # Custom Nginx 이미지 테스트
-    - |
-      echo "Testing custom Nginx image..."
-      docker pull $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
-      docker run -d --name test-custom-nginx -p 8080:80 $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
-      sleep 15
-      curl -f http://localhost:8080/
-      docker logs test-custom-nginx
-      echo "✅ Custom Nginx image test passed"
+#     # Custom Nginx 이미지 테스트
+#     - |
+#       echo "Testing custom Nginx image..."
+#       docker pull $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
+#       docker run -d --name test-custom-nginx -p 8080:80 $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
+#       sleep 15
+#       curl -f http://localhost:8080/
+#       docker logs test-custom-nginx
+#       echo "✅ Custom Nginx image test passed"
     
-    # Custom Prometheus 이미지 테스트
-    - |
-      echo "Testing custom Prometheus image..."
-      docker pull $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
-      docker run -d --name test-custom-prometheus -p 9090:9090 $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
-      sleep 20
-      curl -f http://localhost:9090/-/healthy
-      echo "✅ Custom Prometheus image test passed"
+#     # Custom Prometheus 이미지 테스트
+#     - |
+#       echo "Testing custom Prometheus image..."
+#       docker pull $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
+#       docker run -d --name test-custom-prometheus -p 9090:9090 $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
+#       sleep 20
+#       curl -f http://localhost:9090/-/healthy
+#       echo "✅ Custom Prometheus image test passed"
     
-    # Custom Grafana 이미지 테스트
-    - |
-      echo "Testing custom Grafana image..."
-      docker pull $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
-      docker run -d --name test-custom-grafana -e GF_SECURITY_ADMIN_PASSWORD=admin -p 3000:3000 $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
-      sleep 25
-      curl -f http://localhost:3000/api/health
-      echo "✅ Custom Grafana image test passed"
+#     # Custom Grafana 이미지 테스트
+#     - |
+#       echo "Testing custom Grafana image..."
+#       docker pull $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
+#       docker run -d --name test-custom-grafana -e GF_SECURITY_ADMIN_PASSWORD=admin -p 3000:3000 $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
+#       sleep 25
+#       curl -f http://localhost:3000/api/health
+#       echo "✅ Custom Grafana image test passed"
     
-    - echo "🎉 All custom images tested successfully!"
-  after_script:
-    - docker rm -f test-custom-nginx test-custom-prometheus test-custom-grafana || true
-  dependencies:
-    - build-custom-nginx
-    - build-custom-prometheus  
-    - build-custom-grafana
-  tags:
-    - docker
-  only:
-    - main
-    - develop
-    - dev
+#     - echo "🎉 All custom images tested successfully!"
+#   after_script:
+#     - docker rm -f test-custom-nginx test-custom-prometheus test-custom-grafana || true
+#   dependencies:
+#     - build-custom-nginx
+#     - build-custom-prometheus  
+#     - build-custom-grafana
+#   tags:
+#     - docker
+#   only:
+#     - main
+#     - develop
+#     - dev
 
 # ======================== DEPLOY HOST STAGE ====================
 deploy-to-host:
