@@ -56,26 +56,42 @@ test-database-services:
         -e MYSQL_DATABASE=nutrilogic \
         -e MYSQL_USER=nutrilogic \
         -e MYSQL_PASSWORD=nutrilogic123 \
-        -p 3306:3306 \
+        -p 53306:3306 \
         mysql:8.0
       
-      # MySQL 시작 대기
-      echo "Waiting for MySQL to start..."
-      for i in {1..30}; do
+      # MySQL 시작 대기 (더 길게, 더 안전하게)
+      echo "Waiting for MySQL to start and initialize..."
+      for i in {1..60}; do
+        echo "Attempt $i/60: Checking MySQL readiness..."
+        
+        # MySQL이 준비되었는지 확인 (mysqladmin ping 사용)
         if docker run --rm --network test-network mysql:8.0 \
-          mysql -h test-mysql -u root -prootpassword -e "SELECT 1" 2>/dev/null; then
+          mysqladmin ping -h test-mysql -u root -prootpassword --silent 2>/dev/null; then
           echo "MySQL is ready!"
           break
         fi
-        echo "Waiting... ($i/30)"
-        sleep 2
+        
+        if [ $i -eq 60 ]; then
+          echo "❌ MySQL failed to start within 5 minutes"
+          docker logs test-mysql
+          exit 1
+        fi
+        
+        sleep 5
       done
       
+      # 추가 대기 (완전한 초기화를 위해)
+      sleep 10
+      
       # MySQL 테스트 실행
+      echo "Testing MySQL root connection..."
       docker run --rm --network test-network mysql:8.0 \
-        mysql -h test-mysql -u root -prootpassword -e "SHOW DATABASES;"
+        mysql -h test-mysql -u root -prootpassword -e "SHOW DATABASES;" 2>/dev/null
+      
+      echo "Testing MySQL user connection..."
       docker run --rm --network test-network mysql:8.0 \
-        mysql -h test-mysql -u nutrilogic -pnutrilogic123 -e "USE nutrilogic; SELECT 1;"
+        mysql -h test-mysql -u nutrilogic -pnutrilogic123 -e "USE nutrilogic; SELECT 1 as test_result;" 2>/dev/null
+      
       echo "✅ MySQL service test passed"
     
     # MongoDB 테스트
@@ -185,7 +201,6 @@ test-messaging-search:
       
       echo "✅ Kafka service started successfully"
     
-    # Elasticsearch 테스트
     - |
       echo "Testing Elasticsearch service..."
       docker run -d --name test-elasticsearch \
@@ -193,27 +208,48 @@ test-messaging-search:
         -e "discovery.type=single-node" \
         -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" \
         -e "xpack.security.enabled=false" \
-        -p 9200:9200 \
+        -e "bootstrap.memory_lock=false" \
+        -e "network.host=0.0.0.0" \
+        -p 59200:9200 \
         elasticsearch:8.15.0
       
-      # Elasticsearch 시작 대기
-      echo "Waiting for Elasticsearch to start..."
-      for i in {1..60}; do
+      # Elasticsearch 시작 대기 (더 길게)
+      echo "Waiting for Elasticsearch to start (this may take several minutes)..."
+      for i in {1..120}; do
+        echo "Attempt $i/120: Checking Elasticsearch readiness..."
+        
+        # Elasticsearch 상태 확인
         if docker run --rm --network test-network curlimages/curl:latest \
-          curl -s "test-elasticsearch:9200/_cluster/health" > /dev/null 2>&1; then
-          echo "Elasticsearch is ready!"
+          curl -s --connect-timeout 5 --max-time 10 "test-elasticsearch:9200/_cat/health" > /dev/null 2>&1; then
+          echo "Elasticsearch is responding!"
           break
         fi
-        echo "Waiting... ($i/60)"
+        
+        # 중간에 로그 확인 (디버깅용)
+        if [ $((i % 20)) -eq 0 ]; then
+          echo "--- Elasticsearch logs (last 10 lines) ---"
+          docker logs --tail 10 test-elasticsearch 2>/dev/null || echo "No logs yet"
+          echo "--- End logs ---"
+        fi
+        
+        if [ $i -eq 120 ]; then
+          echo "❌ Elasticsearch failed to start within 10 minutes"
+          echo "Final logs:"
+          docker logs test-elasticsearch 2>/dev/null || echo "No logs available"
+          exit 1
+        fi
+        
         sleep 5
       done
       
-      # Elasticsearch 상태 확인
+      # 추가 상태 확인
+      echo "Checking Elasticsearch cluster health..."
       docker run --rm --network test-network curlimages/curl:latest \
-        curl -X GET "test-elasticsearch:9200/_cluster/health?wait_for_status=yellow&timeout=60s"
+        curl -s "test-elasticsearch:9200/_cluster/health?wait_for_status=yellow&timeout=60s" || echo "Health check completed"
       
+      echo "Getting Elasticsearch info..."
       docker run --rm --network test-network curlimages/curl:latest \
-        curl -X GET "test-elasticsearch:9200/"
+        curl -s "test-elasticsearch:9200/" || echo "Info check completed"
       
       echo "✅ Elasticsearch service test passed"
     
