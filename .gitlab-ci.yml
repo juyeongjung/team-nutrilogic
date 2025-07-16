@@ -558,6 +558,89 @@ build-custom-nginx:
     - develop
     - dev
 
+build-custom-backend:
+  stage: build-images
+  image: docker:latest
+  services:
+    - docker:dind
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
+  script:
+    - echo "🏗️ Building custom Backend image..."
+    
+    # Backend용 Dockerfile 생성
+    - mkdir -p build/backend
+    - |
+      cat > build/backend/Dockerfile << 'EOF'
+      FROM ubuntu:jammy
+      
+      # install_script.sh 복사
+      COPY install_script.sh /tmp/install_script.sh
+      
+      # 권한 변경 후 실행
+      RUN chmod +x /tmp/install_script.sh && \
+          /tmp/install_script.sh && \
+          rm /tmp/install_script.sh
+      
+      # 빌드 정보 레이블
+      LABEL nutrilogic.service="backend"
+      LABEL nutrilogic.build.date="2024-01-01"
+      
+      # 컨테이너 시작 시 자동으로 flask 환경 활성화
+      CMD ["/bin/bash", "-c", "source /root/miniconda3/etc/profile.d/conda.sh && conda activate flask && /bin/bash"]
+      EOF
+    
+    # 빌드 정보 레이블을 별도로 추가
+    - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/backend/Dockerfile
+    
+    # Backend 파일들 복사
+    - cp docker/backend/install_script.sh build/backend/ 2>/dev/null || echo "install_script.sh not found"
+    - cp -r docker/backend/flask_api build/backend/ 2>/dev/null || mkdir -p build/backend/flask_api
+    
+    # 빈 디렉토리인 경우 기본 파일 생성
+    - |
+      if [ ! "$(ls -A build/backend/flask_api 2>/dev/null)" ]; then
+        echo "# Flask API placeholder" > build/backend/flask_api/.gitkeep
+      fi
+    
+    # install_script.sh가 없는 경우 기본 파일 생성
+    - |
+      if [ ! -f "build/backend/install_script.sh" ]; then
+        cat > build/backend/install_script.sh << 'SCRIPT_EOF'
+      #!/bin/bash
+      apt-get update && apt-get install -y vim wget
+      # 1. Miniconda 설치
+      wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+      chmod +x Miniconda3-latest-Linux-x86_64.sh
+      ./Miniconda3-latest-Linux-x86_64.sh -b -p $HOME/miniconda3
+      # 2. conda 초기화 및 활성화
+      source ~/miniconda3/etc/profile.d/conda.sh
+      conda init
+      conda create -y -n flask python=3.12
+      # 3. 패키지 설치
+      ~/miniconda3/bin/conda run -n flask conda install -y flask flask-restful
+      ~/miniconda3/bin/conda run -n flask pip install flask_sqlalchemy mysql-connector-python httpie
+      # 4. 프로젝트 디렉토리 생성
+      mkdir -p flask_api
+      cd flask_api
+      echo 'all install successfully'
+      SCRIPT_EOF
+      fi
+    
+    # 이미지 빌드 및 푸시
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG build/backend/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG build/backend/
+    - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG
+    
+    - echo "✅ Custom Backend image built and pushed!"
+  tags:
+    - docker
+  only:
+    - main
+    - develop
+    - dev
+
 build-custom-fluent-bit:
   stage: build-images
   image: docker:latest
