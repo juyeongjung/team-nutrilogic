@@ -166,6 +166,8 @@ secrets.json
 !docker/fluent-bit/config/
 !docker/mysql/init/
 !docker/mongodb/init/
+!docker/backend/install_script.sh
+!docker/backend/flask_api/app.py
 
 # README 및 문서는 항상 포함
 !README.md
