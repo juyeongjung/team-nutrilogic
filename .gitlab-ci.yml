@@ -522,9 +522,9 @@ build-custom-nginx:
       FROM nginx:alpine
       
       # 실제 설정 파일 복사
-      COPY conf.d/ /etc/nginx/conf.d/ 2>/dev/null || echo "Using default nginx config"
-      COPY html/ /usr/share/nginx/html/ 2>/dev/null || echo "Using default nginx html"
-      COPY ssl/ /etc/nginx/ssl/ 2>/dev/null || echo "No SSL certificates"
+      COPY conf.d/ /etc/nginx/conf.d/
+      COPY html/ /usr/share/nginx/html/
+      # COPY ssl/ /etc/nginx/ssl/ (나중에 필요 시 주석해제)
       
       # 설정 검증
       RUN nginx -t
@@ -542,7 +542,7 @@ build-custom-nginx:
     # 설정 파일 복사 (있는 경우만)
     - cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
     - cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
-    - cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl
+    # - cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl (나중에 필요 시 주석해제)
     
     # 이미지 빌드 및 푸시
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
@@ -574,8 +574,9 @@ build-custom-fluent-bit:
       cat > build/fluent-bit/Dockerfile << 'EOF'
       FROM fluent/fluent-bit:3.1.9
       
-      # 실제 설정 파일 복사 (config 디렉토리만)
-      COPY config/ /fluent-bit/etc/ 2>/dev/null || echo "No custom config files"
+      # 실제 설정 파일 복사
+      COPY config/ /fluent-bit/etc/
+      COPY *.conf /fluent-bit/etc/
       
       # 빌드 정보 레이블
       LABEL nutrilogic.service="fluent-bit"
@@ -587,8 +588,9 @@ build-custom-fluent-bit:
     # 빌드 정보 레이블을 별도로 추가
     - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/fluent-bit/Dockerfile
     
-    # 설정 파일 복사 (config 디렉토리만)
-    - cp -r fluent-bit/config build/fluent-bit/ 2>/dev/null || mkdir -p build/fluent-bit/config
+    # 설정 파일 복사
+    - cp -r docker/fluent-bit/config build/fluent-bit/ 2>/dev/null || mkdir -p build/fluent-bit/config
+    - cp docker/fluent-bit/*.conf build/fluent-bit/ 2>/dev/null || echo "No root config files"
     
     # 이미지 빌드 및 푸시
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$IMAGE_TAG build/fluent-bit/
@@ -621,8 +623,8 @@ build-custom-fluent-bit:
 #       FROM prom/prometheus:latest
       
 #       # 실제 설정 파일 복사
-#       COPY prometheus.yml /etc/prometheus/prometheus.yml 2>/dev/null || echo "Using default config"
-#       COPY alerts.yml /etc/prometheus/alerts.yml 2>/dev/null || echo "No custom alerts"
+#       COPY prometheus.yml /etc/prometheus/prometheus.yml
+#       COPY alerts.yml /etc/prometheus/alerts.yml
       
 #       # 설정 검증
 #       RUN promtool check config /etc/prometheus/prometheus.yml
@@ -672,8 +674,8 @@ build-custom-fluent-bit:
 #       FROM grafana/grafana:latest
       
 #       # 실제 설정 파일 복사
-#       COPY dashboards/ /etc/grafana/provisioning/dashboards/ 2>/dev/null || echo "No custom dashboards"
-#       COPY datasources/ /etc/grafana/provisioning/datasources/ 2>/dev/null || echo "No custom datasources"
+#       COPY dashboards/ /etc/grafana/provisioning/dashboards/
+#       COPY datasources/ /etc/grafana/provisioning/datasources/
       
 #       # 빌드 정보 레이블
 #       LABEL nutrilogic.service="grafana"
