@@ -225,8 +225,8 @@ test-messaging-search:
           break
         fi
         
-        # 중간에 로그 확인 (디버깅용)
-        if [ $((i % 20)) -eq 0 ]; then
+        remainder=$((i - (i/20)*20))
+        if [ $remainder -eq 0 ]; then
           echo "--- Elasticsearch logs (last 10 lines) ---"
           docker logs --tail 10 test-elasticsearch 2>/dev/null || echo "No logs yet"
           echo "--- End logs ---"
