@@ -12,9 +12,22 @@ services:
       - "3306:3306"
     volumes:
       - /home/nutrilogic/nutrilogic/docker/mysql/data:/var/lib/mysql
+      - /home/nutrilogic/nutrilogic/docker/mysql/logs:/var/log/mysql  # 로그 디렉토리 마운트
     networks:
       - nutrilogic-network
     restart: unless-stopped
+    command: >
+      --general-log=1 
+      --general-log-file=/var/log/mysql/general.log 
+      --log-error=/var/log/mysql/error.log 
+      --slow-query-log=1 
+      --slow-query-log-file=/var/log/mysql/slow.log 
+      --log-queries-not-using-indexes=1
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
 
   mongodb:
     image: mongo:6.0
@@ -328,8 +341,8 @@ services:
     container_name: nutrilogic-elasticsearch
     environment:
       - discovery.type=single-node
-      - ES_JAVA_OPTS=-Xms512m -Xmx512m
       - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
     ports:
       - "9200:9200"
     volumes:
@@ -359,6 +372,7 @@ services:
   fluent-bit:
     image: fluent/fluent-bit:3.1.9
     container_name: nutrilogic-fluent-bit
+    user: "0"  # root 사용자로 실행
     ports:
       - "24224:24224"
       - "2020:2020"
@@ -367,17 +381,20 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /home/nutrilogic/nutrilogic/docker/fluent-bit/config:/fluent-bit/etc:ro
       - /home/nutrilogic/nutrilogic/docker/fluent-bit/logs:/fluent-bit/logs
+      - /home/nutrilogic/nutrilogic/docker/mysql/logs:/var/log/mysql:ro
+
     environment:
       - FLB_LOG_LEVEL=info
     command: >
       /fluent-bit/bin/fluent-bit
-      --input=forward
-      --prop=Listen:0.0.0.0
-      --prop=Port:24224
-      --output=stdout
-      --prop=Match:*
-      -H
-      -P 2020
+      -c /fluent-bit/etc/fluent-bit.conf
+#      --input=forward
+#      --prop=Listen:0.0.0.0
+#      --prop=Port:24224
+#      --prop=Match:*
+#      -H
+#      -P 2020
+#      --output=stdout
     networks:
       - nutrilogic-network
     restart: unless-stopped
