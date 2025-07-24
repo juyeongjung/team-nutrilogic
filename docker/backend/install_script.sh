@@ -18,7 +18,7 @@ conda create -y -n flask python=3.12
 conda activate flask
 
 # 3. 패키지 설치
-conda install -y flask flask-restful
+conda install -y flask flask-restful flask_cores pymysql
 pip install flask_sqlalchemy mysql-connector-python httpie
 
 # 4. 프로젝트 디렉토리 생성
