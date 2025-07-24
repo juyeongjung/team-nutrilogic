@@ -25,4 +25,4 @@ pip install flask_sqlalchemy mysql-connector-python httpie
 mkdir flask_api
 cd flask_api
 
-echo 'all install successfully'
+echo 'all install successfully!'
