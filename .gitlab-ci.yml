@@ -666,6 +666,8 @@ build-custom-backend:
         cd flask_api
 
         echo 'all install successfully'
+        SCRIPT_EOF
+        chmod +x build/backend/install_script.sh
       fi
     
     - |
