@@ -593,12 +593,11 @@ build-custom-backend:
       FROM ubuntu:jammy
       
       # install_script.sh 복사
-      COPY install_script.sh /tmp/install_script.sh
+      COPY install_script.sh /root/install_script.sh
       
       # 권한 변경 후 실행
-      RUN chmod +x /tmp/install_script.sh && \
-          /tmp/install_script.sh && \
-          rm /tmp/install_script.sh
+      RUN chmod +x /root/install_script.sh && \
+          /root/install_script.sh
       
       # 빌드 정보 레이블
       LABEL nutrilogic.service="backend"
