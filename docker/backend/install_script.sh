@@ -12,7 +12,8 @@ chmod +x Miniconda3-latest-Linux-x86_64.sh
 # 2. conda 초기화 및 활성화
 source /root/miniconda3/etc/profile.d/conda.sh
 conda init
-conda config --set channel_priority strict
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 conda create -y -n flask python=3.12
 
 # 3. 패키지 설치
