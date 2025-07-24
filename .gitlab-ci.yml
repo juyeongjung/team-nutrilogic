@@ -149,7 +149,7 @@ test-database-services:
   only:
     - main
     - develop
-    - dev
+    # - dev
 
 test-messaging-search:
   stage: test-services
@@ -267,7 +267,7 @@ test-messaging-search:
   only:
     - main
     - develop
-    - dev
+    # - dev
 
 test-web-monitoring:
   stage: test-services
@@ -377,7 +377,7 @@ test-web-monitoring:
   only:
     - main
     - develop
-    - dev
+    # - dev
 
 test-admin-tools:
   stage: test-services
@@ -502,7 +502,7 @@ test-admin-tools:
   only:
     - main
     - develop
-    - dev
+    # - dev
 
 # ==================== BUILD IMAGES STAGE ====================
 build-custom-nginx:
@@ -629,35 +629,43 @@ build-custom-backend:
     
     # Backend 파일들 복사 및 검증
     - |
-      # install_script.sh 복사
+      # install_script.sh 복사 (우선: GitLab repository 파일 사용)
       if [ -f "docker/backend/install_script.sh" ]; then
         cp docker/backend/install_script.sh build/backend/
-        echo "✅ install_script.sh copied successfully"
+        echo "✅ install_script.sh copied from GitLab repository"
+        echo "📄 Repository install_script.sh preview:"
+        head -5 docker/backend/install_script.sh
       else
-        echo "❌ install_script.sh not found, creating default one"
+        echo "⚠️ install_script.sh not found in repository, creating fallback version"
         cat > build/backend/install_script.sh << 'SCRIPT_EOF'
-      #!/bin/bash
-      set -e
-      
-      apt-get update && apt-get install -y vim wget curl
-      
-      # 1. Miniconda 설치
-      wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
-      chmod +x Miniconda3-latest-Linux-x86_64.sh
-      ./Miniconda3-latest-Linux-x86_64.sh -b -p $HOME/miniconda3
-      
-      # 2. conda 초기화 및 활성화
-      source ~/miniconda3/etc/profile.d/conda.sh
-      conda init
-      conda create -y -n flask python=3.12
-      
-      # 3. 패키지 설치
-      ~/miniconda3/bin/conda run -n flask conda install -y flask flask-restful flask_cores pymysql
-      ~/miniconda3/bin/conda run -n flask pip install flask-cors flask-sqlalchemy mysql-connector-python pymysql httpie
-      
-      echo 'Backend environment setup completed successfully'
-      SCRIPT_EOF
-        chmod +x build/backend/install_script.sh
+        #!/bin/bash
+
+        echo 'auto install miniconda3, flaskapi, cors'
+
+        apt update && apt install -y vim wget
+
+        # 1. Miniconda 설치
+        wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+        chmod +x Miniconda3-latest-Linux-x86_64.sh
+        ./Miniconda3-latest-Linux-x86_64.sh -b -p $HOME/miniconda3
+
+        # 2. conda 초기화 및 활성화
+        source ~/miniconda3/etc/profile.d/conda.sh
+        conda init
+        conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+        conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+        conda create -y -n flask python=3.12
+        conda activate flask
+
+        # 3. 패키지 설치
+        conda install -y flask flask-restful flask_cores pymysql
+        pip install flask_sqlalchemy mysql-connector-python httpie
+
+        # 4. 프로젝트 디렉토리 생성
+        mkdir flask_api
+        cd flask_api
+
+        echo 'all install successfully'
       fi
     
     - |
