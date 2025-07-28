@@ -20,7 +20,8 @@ chmod +x Miniconda3-latest-Linux-x86_64.sh
 source ~/miniconda3/etc/profile.d/conda.sh
 conda init
 
-# 2-1. Conda ToS 동의
+# 이 프로젝트는 비상업적인 교육 및 포트폴리오 용도로만 사용됩니다.
+# 2-1. Conda ToS 동의는 해당 목적 하에 수행됩니다.
 ~/miniconda3/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
 ~/miniconda3/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
