@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: web-services
+  labels:
+    app: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      # 2, 3번 Worker Node에만 배포 (node-type: service-nodes)
+      nodeSelector:
+        node-type: service-nodes
+      imagePullSecrets:
+      - name: gitlab-registry-secret
+      containers:
+      - name: backend
+        image: registry.gitlab.com/team-nutrilogic/project-nutrilogic/backend:latest
+        ports:
+        - containerPort: 8000
+          name: api
+        env:
+        - name: PORT
+          value: "8000"
+        - name: ENV
+          value: "production"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "200m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 5
