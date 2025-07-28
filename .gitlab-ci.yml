@@ -606,8 +606,8 @@ build-custom-backend:
       LABEL nutrilogic.service="backend"
       LABEL nutrilogic.build.date="2024-01-01"
       
-      # 컨테이너 시작 시 자동으로 flask 환경 및 app.py 활성화
-      CMD ["/bin/bash", "-c", "source /root/miniconda3/etc/profile.d/conda.sh && conda activate flask && cd /root/flask_api && python app.py"]
+      # 컨테이너 시작 시 자동으로 flask 환경 및 gunicorn 활성화
+      CMD ["/bin/bash", "-c", "source /root/miniconda3/etc/profile.d/conda.sh && conda activate flask && cd /root/flask_api && gunicorn -w 2 -b 0.0.0.0:8000 app:app"]
       EOF
     
     # 빌드 정보 레이블을 별도로 추가
