@@ -24,6 +24,15 @@ def get_db_connection():
         cursorclass=pymysql.cursors.DictCursor
     )
 
+# Health check endpoint for Argo CD
+@app.route('/health')
+def health_check():    
+    return jsonify({        
+                    'status': 'healthy',        
+                    'service': 'backend',        
+                    'timestamp': datetime.now().isoformat()    
+                    }), 200
+
 # 기능 1. search
 @app.route('/api/products')
 def search_products():
