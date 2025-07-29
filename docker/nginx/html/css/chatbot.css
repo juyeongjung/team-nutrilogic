@@ -1,0 +1,342 @@
+/* ===== 챗봇 페이지 전용 스타일 ===== */
+
+body {
+  background: var(--main-white);
+  color: var(--main-black);
+  font-family: 'Noto Sans KR', 'Segoe UI', Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-nickname {
+  color: var(--main-black);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 16px 64px 16px;
+}
+
+.hero-section {
+  text-align: center;
+  margin: 48px 0 64px 0;
+  padding: 64px 32px;
+  background: linear-gradient(90deg, #fff 60%, #f5f5f7 100%);
+  border-radius: 28px;
+  box-shadow: 0 4px 32px rgba(24,24,24,0.07);
+}
+
+.hero-title {
+  font-size: 3.2rem;
+  font-weight: 900;
+  color: var(--main-black);
+  margin-bottom: 24px;
+  letter-spacing: -1.5px;
+}
+
+.hero-subtitle {
+  font-size: 1.4rem;
+  color: #444;
+  font-weight: 600;
+  margin-bottom: 32px;
+  line-height: 1.6;
+}
+
+.back-btn {
+  padding: 16px 32px;
+  background: var(--main-black);
+  color: var(--main-white);
+  border: none;
+  border-radius: 12px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  display: inline-block;
+  margin-bottom: 48px;
+}
+
+.back-btn:hover {
+  background: var(--main-gold);
+  color: var(--main-black);
+}
+
+.chatbot-container {
+  max-width: 800px;
+  margin: 0 auto;
+  background: var(--main-gray);
+  border-radius: 24px;
+  padding: 32px;
+  box-shadow: 0 8px 32px rgba(24,24,24,0.08);
+}
+
+.chatbot-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.chatbot-title {
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--main-black);
+  margin-bottom: 12px;
+}
+
+.chatbot-desc {
+  font-size: 1.1rem;
+  color: #666;
+  font-weight: 500;
+}
+
+.chatbot-messages {
+  height: 400px;
+  overflow-y: auto;
+  background: var(--main-white);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 24px;
+  border: 2px solid #eaeaea;
+}
+
+.chatbot-input-container {
+  display: flex;
+  gap: 16px;
+}
+
+.chatbot-input {
+  flex: 1;
+  padding: 18px 20px;
+  border: 2px solid #eaeaea;
+  border-radius: 12px;
+  font-size: 1.05rem;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.chatbot-input:focus {
+  border-color: var(--main-gold);
+}
+
+.chatbot-send-btn {
+  padding: 18px 32px;
+  background: var(--main-black);
+  color: var(--main-white);
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+  font-size: 1.05rem;
+}
+
+.chatbot-send-btn:hover {
+  background: var(--main-gold);
+  color: var(--main-black);
+}
+
+.chatbot-recommend {
+  margin-top: 32px;
+}
+
+.recommend-title {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--main-black);
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.product-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+}
+
+.product-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px 20px;
+  box-shadow: 0 4px 16px rgba(24,24,24,0.08);
+  border: 2px solid #f5f5f7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transition: all 0.2s;
+  cursor: pointer;
+  position: relative;
+}
+
+.product-card:hover {
+  box-shadow: 0 8px 32px #e6b85c33;
+  border-color: var(--main-gold);
+}
+
+.favorite-star {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: #ccc;
+  transition: color 0.2s;
+  z-index: 2;
+}
+
+.favorite-star:hover {
+  color: #ffd700;
+}
+
+.product-img {
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fafbfc;
+}
+
+.product-name {
+  font-weight: 900;
+  color: var(--main-black);
+  font-size: 1.1rem;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.product-brand {
+  color: var(--main-gold);
+  font-size: 1rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.product-desc {
+  color: #444;
+  font-size: 0.95rem;
+  text-align: center;
+  font-weight: 500;
+}
+
+.product-price {
+  color: var(--main-black);
+  font-weight: 900;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.product-btn {
+  padding: 10px 24px;
+  background: var(--main-black);
+  color: #fff;
+  border-radius: 8px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background 0.2s;
+}
+
+.product-btn:hover {
+  background: var(--main-gold);
+  color: var(--main-black);
+}
+
+.fda-popup-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+.fda-popup {
+  background: var(--main-white);
+  border-radius: 18px;
+  max-width: 600px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+
+.fda-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 24px 16px 24px;
+  border-bottom: 1px solid #eaeaea;
+}
+
+.fda-popup-title {
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: var(--main-black);
+  margin: 0;
+}
+
+.fda-popup-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: #666;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+
+.fda-popup-close:hover {
+  background: #f5f5f7;
+}
+
+.fda-popup-content {
+  padding: 24px;
+}
+
+.fda-section {
+  margin-bottom: 24px;
+}
+
+.fda-section-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--main-black);
+  margin-bottom: 12px;
+}
+
+.fda-section-content {
+  color: #444;
+  line-height: 1.6;
+  font-size: 1rem;
+}
+
+@media (max-width: 900px) {
+  .main, .header-inner { padding: 0 4px; }
+  .hero-section { padding: 32px 16px; }
+  .hero-title { font-size: 2.4rem; }
+  .hero-subtitle { font-size: 1.2rem; }
+  .chatbot-container { padding: 20px; }
+  .chatbot-messages { height: 300px; }
+  .product-list { grid-template-columns: 1fr; }
+} 

@@ -1,55 +1,175 @@
-// 샘플 상세 정보 데이터
-const productDetails = {
-  1: {
-    img: 'images/vitamin_c.jpg',
-    name: '비타민 D3 2000IU',
-    manufacturer: '헬스케어',
-    desc: '비타민 D는 뼈 건강과 면역 기능에 중요한 역할을 합니다.',
-    info: '비타민 D3 2000IU, 60캡슐, 1일 1회 섭취 권장',
-    usage: '하루 1캡슐을 식사와 함께 섭취하세요.',
-    warning: '과다 섭취 시 고칼슘혈증이 발생할 수 있습니다.',
-    link: 'https://www.example.com/product/1'
-  },
-  2: {
-    img: 'images/vitamin_supplements.jpg',
-    name: '칼슘 마그네슘 복합체',
-    manufacturer: '뉴트리션',
-    desc: '칼슘과 마그네슘은 뼈와 근육 건강에 필수적인 미네랄입니다.',
-    info: '칼슘 500mg, 마그네슘 250mg, 60정, 1일 2회 섭취 권장',
-    usage: '하루 2정(아침, 저녁)을 충분한 물과 함께 섭취하세요.',
-    warning: '신장 질환이 있는 분은 섭취 전 전문가와 상담하세요.',
-    link: 'https://www.example.com/product/2'
-  },
-  3: {
-    img: 'images/vitamin_supplements.jpg',
-    name: '오메가-3 1000mg',
-    manufacturer: '바이오팜',
-    desc: '오메가-3 지방산은 혈관 건강과 두뇌 기능에 도움을 줍니다.',
-    info: '오메가-3 1000mg, 60캡슐, 1일 1회 섭취 권장',
-    usage: '하루 1캡슐을 식사와 함께 섭취하세요.',
-    warning: '혈액 응고 장애가 있는 분은 섭취 전 전문가와 상담하세요.',
-    link: 'https://www.example.com/product/3'
-  }
-};
-// URL에서 productId 추출
+//product_detail.js - 제품 상세 페이지 JavaScript 파일
+const API_BASE_URL = 'http://192.168.0.4:8000/api';
+
+// URL에서 productId 추출 (URL 파라미터에서 제품 ID를 가져옴)
 function getProductId() {
   const params = new URLSearchParams(window.location.search);
   return params.get('productId');
 }
-function renderProductDetail() {
+
+// 영양성분표 렌더링 (제품의 영양성분 정보를 화면에 표시)
+function renderNutritionFacts(nutriFact) {
+  const container = document.getElementById('nutrition-content');
+  container.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'nutrition-item';
+  div.innerHTML = (nutriFact || '').replace(/\n/g, '<br>');
+  container.appendChild(div);
+}
+
+// 효능 목록 렌더링 (제품의 효능/주의사항 정보를 리스트 형태로 표시)
+function renderBenefits(warningsText) {
+  const container = document.getElementById('benefits-list');
+  container.innerHTML = '';
+  if (!warningsText) return;
+  warningsText.split('\n').forEach(w => {
+    if (w.trim()) {
+      const li = document.createElement('li');
+      li.textContent = w.trim();
+      container.appendChild(li);
+    }
+  });
+}
+
+// 섭취 방법 렌더링 (제품의 섭취 방법을 단계별로 표시)
+function renderUsageSteps(usageText) {
+  const container = document.getElementById('usage-steps');
+  container.innerHTML = '';
+  if (!usageText) return;
+  usageText.split('\n').forEach(u => {
+    if (u.trim()) {
+      const li = document.createElement('li');
+      li.textContent = u.trim();
+      container.appendChild(li);
+    }
+  });
+}
+
+// 즐겨찾기 상태를 메모리에서만 관리 (서버와 동기화되는 즐겨찾기 제품 ID 목록)
+let favoriteIds = [];
+
+
+// 서버에서 즐겨찾기 목록 불러오기 (localStorage의 사용자 정보를 기반으로 서버에서 즐겨찾기 목록을 가져옴)
+async function loadFavoritesFromServer() {
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    if (!user || !user.email) {
+        favoriteIds = [];
+        updateFavoriteStar();
+        return;
+    }
+    try {
+        const res = await fetch(`${API_BASE_URL}/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
+        if (res.ok) {
+            const data = await res.json();
+            favoriteIds = data.map(item => item.product_id);
+        } else {
+            favoriteIds = [];
+        }
+    } catch (e) {
+        favoriteIds = [];
+    }
+    updateFavoriteStar();
+}
+
+// 별 UI 업데이트 (favoriteIds 배열을 기준으로 현재 제품의 즐겨찾기 상태를 별표로 표시)
+function updateFavoriteStar() {
+    const productId = String(getProductId());
+    const starEl = document.querySelector('.favorite-star');
+    if (starEl) {
+        if (favoriteIds.map(String).includes(productId)) {
+            starEl.textContent = '★';
+            starEl.style.color = '#ffd700';
+        } else {
+            starEl.textContent = '☆';
+            starEl.style.color = '#ccc';
+        }
+    }
+}
+
+// 제품 상세 렌더링 (API에서 제품 정보를 가져와서 화면에 표시)
+async function renderProductDetail() {
   const id = getProductId();
-  const data = productDetails[id];
-  if (!data) {
-    document.querySelector('.container').innerHTML = '<div style="color:#c62828;font-weight:bold;">제품 정보를 찾을 수 없습니다.</div>';
+  if (!id) {
+    console.error("잘못된 접근: productId 없음");
     return;
   }
-  document.getElementById('product-img').src = data.img;
-  document.getElementById('product-title').textContent = data.name;
-  document.getElementById('product-manuf').textContent = data.manufacturer;
-  document.getElementById('product-desc').textContent = data.desc;
-  document.getElementById('product-info').textContent = data.info;
-  document.getElementById('product-usage').textContent = data.usage;
-  document.getElementById('product-warning').textContent = data.warning;
-  document.getElementById('product-link').href = data.link;
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/products/${id}`);
+    if (!response.ok) throw new Error('제품 정보를 불러올 수 없습니다.');
+    const data = await response.json();
+
+    if (data.error) {
+      document.querySelector('.main-container').innerHTML =
+        `<div style="text-align:center; color:red; padding:40px;">${data.error}</div>`;
+      return;
+    }
+
+    // 상세 데이터 렌더링 (제품 이미지, 제목, 제조사, 주의사항, 링크 등)
+    document.getElementById('product-img').src = data.image_url || 'images/vitamin_supplements.jpg';
+    document.getElementById('product-title').textContent = data.product_name;
+    document.getElementById('product-manufacturer').textContent = data.brand || '제조사 없음';
+    document.getElementById('product-warning').textContent = data.product_warning || '';
+    document.getElementById('product-link').href = data.product_url || '#';
+
+    renderNutritionFacts(data.nutri_fact);
+    renderUsageSteps(data.product_take);
+    renderBenefits(data.warnings);
+    document.getElementById('nutrient-warnings').textContent = data.warnings || '해당 정보가 없습니다.';
+    document.getElementById('nutrient-interactions').textContent = data.interactions || '해당 정보가 없습니다.';
+
+  } catch (err) {
+    console.error('제품 상세 로딩 오류:', err);
+    document.querySelector('.main-container').innerHTML =
+      `<div style="text-align:center; color:red; padding:40px;">불러오기 오류</div>`;
+  }
 }
-window.onload = renderProductDetail; 
+
+// 페이지 로드 시 처리 (제품 상세 정보 로드 및 즐겨찾기 기능 초기화)
+document.addEventListener('DOMContentLoaded', async () => {
+    const productId = getProductId();
+    if (!productId) {
+        console.error("잘못된 접근: productId 없음");
+        return;
+    }
+
+    await renderProductDetail();
+    
+    // 로그인된 사용자만 즐겨찾기 기능 사용 가능 (localStorage에서 사용자 정보 확인)
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    if (user && user.email) {
+        await loadFavoritesFromServer(); // 즐겨찾기 목록 불러오기 및 별 상태 반영
+    }
+
+    const starEl = document.querySelector('.favorite-star');
+    if (!starEl) return;
+
+    // 클릭 이벤트 등록 (즐겨찾기 별표 클릭 시 서버와 통신하여 즐겨찾기 토글)
+    starEl.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        
+        // 즐겨찾기 클릭 시에만 로그인 체크
+        if (!user || !user.email) {
+            alert('즐겨찾기 기능을 사용하려면 로그인이 필요합니다.');
+            window.location.href = 'signup.html';
+            return;
+        }
+        
+        if (favoriteIds.includes(productId)) {
+            // 즐겨찾기 해제 (서버에서 DELETE 요청)
+            await fetch(`${API_BASE_URL}/favorites`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: user.email, provider: user.provider, product_id: productId })
+            });
+        } else {
+            // 즐겨찾기 추가 (서버에서 POST 요청)
+            await fetch(`${API_BASE_URL}/favorites`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: user.email, provider: user.provider, product_id: productId })
+            });
+        }
+        await loadFavoritesFromServer(); // 서버에서 즐겨찾기 목록을 다시 불러와서 별 상태 갱신
+    });
+});

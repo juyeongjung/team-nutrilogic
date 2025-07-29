@@ -1,0 +1,197 @@
+/* ===== 회원가입/로그인 페이지 전용 스타일 ===== */
+
+/* 회원가입 컨테이너 */
+.signup-container {
+  max-width: 380px;
+  margin: 60px auto;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(53,82,58,0.07);
+  padding: 36px 28px 28px 28px;
+}
+
+.signup-title {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #35523a;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.signup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.signup-form input {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #e0e0d0;
+  font-size: 1rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.signup-form input:focus {
+  border-color: #35523a;
+}
+
+.signup-btn {
+  background: #35523a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 0;
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: background 0.2s;
+}
+
+.signup-btn:hover {
+  background: #23381e;
+}
+
+/* 구분선 */
+.divider {
+  text-align: center;
+  color: #bbb;
+  margin: 18px 0 10px 0;
+  font-size: 0.97em;
+  position: relative;
+}
+
+.divider:before,
+.divider:after {
+  content: '';
+  display: inline-block;
+  width: 30%;
+  height: 1px;
+  background: #e0e0d0;
+  vertical-align: middle;
+  margin: 0 8px;
+}
+
+/* 소셜 로그인 버튼 */
+.social-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.social-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: none;
+  font-size: 1.05rem;
+  font-weight: 500;
+  padding: 11px 0;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+  box-shadow: 0 1px 4px rgba(53,82,58,0.06);
+}
+
+.social-google {
+  background: #fff;
+  color: #222;
+  border: 1px solid #e0e0d0;
+}
+
+.social-kakao {
+  background: #fee500;
+  color: #3c1e1e;
+  border: 1px solid #e0e0d0;
+}
+
+.social-naver {
+  background: #03c75a;
+  color: #fff;
+  border: 1px solid #03c75a;
+}
+
+.social-btn img {
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+}
+
+/* 추가 정보 입력 모달 */
+#user-info-modal {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.35);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  background: #fff;
+  border-radius: 12px;
+  max-width: 350px;
+  margin: auto;
+  padding: 32px 24px;
+  box-shadow: 0 4px 24px rgba(53,82,58,0.13);
+  position: relative;
+}
+
+.modal-title {
+  margin-top: 0;
+  color: #35523a;
+  font-size: 1.2rem;
+}
+
+.modal-form-group {
+  margin-bottom: 12px;
+}
+
+.modal-form-group label {
+  font-size: 0.97em;
+  color: #333;
+}
+
+.modal-form-group input,
+.modal-form-group select {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #e0e0d0;
+  font-size: 1rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.modal-form-group input:focus,
+.modal-form-group select:focus {
+  border-color: #35523a;
+}
+
+.modal-form-group input[readonly] {
+  background: #f5f5f5;
+}
+
+.required {
+  color: #e55;
+}
+
+/* 로그인 링크 */
+.login-link {
+  text-align: center;
+  margin-top: 18px;
+  font-size: 0.98em;
+  color: #35523a;
+}
+
+.login-link a {
+  color: #1976d2;
+  text-decoration: underline;
+} 

@@ -4,65 +4,301 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>제품 상세 정보</title>
-  <style>
-    body { background: #f8fafc; font-family: 'Segoe UI', 'Apple SD Gothic Neo', Arial, sans-serif; margin: 0; }
-    .container { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(53,82,58,0.07); padding: 32px 24px; }
-    .product-img { width: 120px; height: 120px; object-fit: contain; border-radius: 12px; background: #f5f3ea; display: block; margin-bottom: 18px; }
-    .product-title { font-size: 1.6rem; font-weight: bold; color: #35523a; margin-bottom: 6px; }
-    .product-manuf { color: #888; font-size: 1.05rem; margin-bottom: 18px; }
-    .section { margin-bottom: 18px; }
-    .section-title { font-size: 1.1rem; font-weight: bold; color: #35523a; margin-bottom: 6px; }
-    .section-content { color: #333; font-size: 1rem; }
-    .warn { color: #c62828; font-weight: bold; }
-    .link { color: #1976d2; text-decoration: underline; }
-  </style>
+  <link rel="stylesheet" href="css/common.css?v=17">
+  <link rel="stylesheet" href="css/product.css">
 </head>
 <body>
-  <div class="container">
-    <button id="close-btn" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border:none;background:rgba(0,0,0,0.04);border-radius:50%;font-size:1.5rem;cursor:pointer;z-index:10;">×</button>
-    <img id="product-img" class="product-img" src="" alt="제품 이미지" />
-    <div class="product-title" id="product-title"></div>
-    <div class="product-manuf" id="product-manuf"></div>
-    <div class="section">
-      <div class="section-title">설명</div>
-      <div class="section-content" id="product-desc"></div>
-    </div>
-    <div class="section">
-      <div class="section-title">보충정보</div>
-      <div class="section-content" id="product-info"></div>
-    </div>
-    <div class="section">
-      <div class="section-title">제품 사용법</div>
-      <div class="section-content" id="product-usage"></div>
-    </div>
-    <div class="section">
-      <div class="section-title">경고</div>
-      <div class="section-content warn" id="product-warning"></div>
-    </div>
-    <div class="section">
-      <div class="section-title">관련 링크</div>
-      <div class="section-content"><a id="product-link" class="link" href="#" target="_blank">제품 구매/상세 페이지</a></div>
+  <div class="header">
+    <div class="header-inner">
+      <div class="logo-section" onclick="goToHome()">
+        <img class="logo-img" src="public/assets/nutrilogic_con.png" alt="Nutri Logic 로고" />
+        <div>
+          <div class="brand-title">Nutri Logic</div>
+          <div class="brand-desc">PREMIUM SUPPLEMENTS</div>
+        </div>
+      </div>
+      <div class="auth-section">
+        <div id="user-info" class="user-info" style="display:none;">
+          <span id="user-nickname" class="user-nickname"></span>
+          <button class="auth-btn mypage-btn" onclick="window.location.href='mypage.html'">마이페이지</button>
+          <button id="logout-btn" class="auth-btn logout-btn" onclick="handleLogout()">로그아웃</button>
+        </div>
+        <button id="login-btn" class="auth-btn login-btn" onclick="window.location.href='signup.html'">소셜 로그인</button>
+      </div>
     </div>
   </div>
+  
+  <div style="text-align:center;padding:16px 0;background:#fff;border-bottom:1px solid #e5e7eb;">
+    <div style="font-weight:600;color:var(--main-black);font-size:1.2rem;">제품 상세정보</div>
+  </div>
+
+  <div class="main-container">
+    <div class="product-gallery">
+      <img id="product-img" class="product-image" src="" alt="제품 이미지" />
+    </div>
+    
+    <div class="product-info">
+      <div class="product-title" id="product-title"></div>
+      <div class="product-manufacturer" id="product-manufacturer"></div>
+      
+      <div class="product-actions">
+        <button class="btn btn-primary" id="buy-btn">구매하기</button>
+        <button class="favorite-btn" id="favorite-btn">☆</button>
+      </div>
+    
+    </div>
+  </div>
+  
+  <div class="main-container" style="grid-template-columns: 1fr;">
+    <div class="product-details">
+      <div class="section">
+        <div class="section-title">주요 효능</div>
+        <div class="section-content">
+          <ul class="benefits-list" id="benefits-list"></ul>
+        </div>
+      </div>
+      
+      <div class="section">
+        <div class="section-title">섭취 방법</div>
+        <div class="section-content">
+          <ol class="usage-steps" id="usage-steps"></ol>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">영양성분표</div>
+        <div class="section-content">
+          <div class="nutrition-facts left-align" id="nutrition-facts">
+            <div id="nutrition-content"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">주의사항</div>
+        <div class="warning-box">
+          <div class="warning-title">중요한 안전 정보</div>
+          <div class="warning-content" id="product-warning"></div>
+        </div>
+      </div>
+
+      <!-- 영양성분 주의점 -->
+      <div class="section">
+        <div class="section-title">영양성분 주의점</div>
+        <div class="warning-box">
+          <div class="warning-title">섭취 전 확인해야 할 사항</div>
+          <div class="warning-content" id="nutrient-warnings"></div>
+        </div>
+      </div>
+
+      <!-- 상호작용 -->
+      <div class="section">
+        <div class="section-title">상호작용</div>
+        <div class="warning-box">
+          <div class="warning-title">다른 영양제/약물과의 상호작용</div>
+          <div class="warning-content" id="nutrient-interactions"></div>
+        </div>
+      </div>
+      
+      <div class="link-section">
+        <a id="product-link" href="#" target="_blank">공식 제품 페이지에서 더 자세한 정보 확인하기 →</a>
+      </div>
+    </div>
+  </div>
+
   <script src="js/product_detail.js"></script>
   <script>
-    // X 버튼을 컨테이너 내부 우측 상단에 위치시키기 (padding 포함 완전 끝)
-    const closeBtn = document.getElementById('close-btn');
-    const container = document.querySelector('.container');
-    container.style.position = 'relative';
-    // 카테고리 파라미터 복원
-    function getCategoryParam() {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('category');
-    }
-    closeBtn.onclick = function() {
-      const cat = getCategoryParam();
-      if (cat) {
-        window.location.href = `index.html?category=${encodeURIComponent(cat)}#category`;
+    const API_BASE = 'http://192.168.0.4:8000';
+
+    // 로그인 상태 확인 및 버튼 토글 (빠른 로딩 + 백그라운드 업데이트)
+    function checkLoginStatus() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      const loginBtn = document.getElementById('login-btn');
+      const userInfo = document.getElementById('user-info');
+      const userNickname = document.getElementById('user-nickname');
+      
+      console.log('제품 상세 페이지 - localStorage user 데이터:', user);
+      console.log('제품 상세 페이지 - user.name:', user?.name);
+      console.log('제품 상세 페이지 - user.email:', user?.email);
+      
+      if (user && (user.name || user.username) && user.email) {
+        console.log('제품 상세 페이지 - 로그인된 상태로 표시');
+        // localStorage 정보로 즉시 표시 (빠른 로딩)
+        loginBtn.style.display = 'none';
+        userInfo.style.display = 'flex';
+        userNickname.textContent = (user.name || user.username) + '님';
+        
+        // 백그라운드에서 서버 데이터 업데이트
+        updateUserDataFromServer(user);
       } else {
-        window.location.href = 'index.html#category';
+        console.log('제품 상세 페이지 - 로그인되지 않은 상태로 표시');
+        // 로그인되지 않은 상태
+        loginBtn.style.display = 'block';
+        userInfo.style.display = 'none';
+      }
+    }
+
+    // 로그아웃 처리
+    function handleLogout() {
+      if (!confirm('로그아웃하시겠습니까?')) {
+        return;
+      }
+      
+      console.log('제품 상세 페이지에서 로그아웃 시작');
+      
+      try {
+        // localStorage에서 사용자 정보 삭제
+        console.log('localStorage에서 user 삭제 시도');
+        localStorage.removeItem('user');
+        console.log('localStorage user 삭제 완료');
+        
+        // 로그아웃 완료 메시지
+        alert('로그아웃이 완료되었습니다.');
+        console.log('로그아웃 완료');
+        
+        // 메인 페이지로 이동
+        window.location.href = 'index.html';
+        
+      } catch (error) {
+        console.error('로그아웃 중 오류 발생:', error);
+        alert('로그아웃 중 오류가 발생했습니다: ' + error.message);
+      }
+    }
+
+    // 홈으로 이동 (페이지 새로고침 방지)
+    function goToHome() {
+      // 현재 페이지가 이미 index.html이면 새로고침하지 않음
+      if (window.location.pathname.endsWith('index.html') || window.location.pathname.endsWith('/')) {
+        // 탭을 검색 탭으로 리셋
+        showTab('search');
+        // 검색 결과 초기화
+        document.getElementById('search-input').value = '';
+        document.getElementById('search-results').innerHTML = '';
+        return;
+      }
+      // 다른 페이지에서 온 경우에만 이동
+      window.location.href = 'index.html';
+    }
+
+    // 백그라운드에서 서버 데이터 업데이트
+    async function updateUserDataFromServer(user) {
+      if (!user || !user.email) return;
+      
+      try {
+        const response = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
+        
+        if (response.ok) {
+          const userDataFromServer = await response.json();
+          console.log('백그라운드에서 받아온 사용자 정보:', userDataFromServer);
+          
+          // localStorage 업데이트
+          localStorage.setItem('user', JSON.stringify(userDataFromServer));
+          
+          // UI 업데이트 (이름이 변경된 경우에만)
+          const userNickname = document.getElementById('user-nickname');
+          const newName = userDataFromServer.username || userDataFromServer.name || user.name;
+          if (userNickname.textContent !== newName + '님') {
+            userNickname.textContent = newName + '님';
+          }
+        } else {
+          console.log('서버에서 사용자를 찾을 수 없음');
+          localStorage.removeItem('user');
+          // 로그아웃 상태로 변경
+          const loginBtn = document.getElementById('login-btn');
+          const userInfo = document.getElementById('user-info');
+          loginBtn.style.display = 'block';
+          userInfo.style.display = 'none';
+        }
+      } catch (error) {
+        console.error('백그라운드 사용자 정보 업데이트 오류:', error);
+        // 오류 발생 시 기존 상태 유지
+      }
+    }
+
+    // 뒤로가기 버튼 (제거됨)
+    // const backBtn = document.getElementById('back-btn');
+    // if (backBtn) {
+    //   backBtn.onclick = function () {
+    //     const params = new URLSearchParams(window.location.search);
+    //     const from = params.get('from');
+    //     const category = params.get('category');
+    //     if (from === 'mypage-favorites') {
+    //       window.location.href = 'mypage.html#favorites';
+    //     } else if (category) {
+    //       window.location.href = `index.html?category=${encodeURIComponent(category)}#category`;
+    //     } else {
+    //       window.location.href = 'index.html#category';
+    //     }
+    //   };
+    // }
+
+    // 구매하기
+    document.getElementById('buy-btn').onclick = function () {
+      const productLink = document.getElementById('product-link').href;
+      window.open(productLink, '_blank');
+    };
+
+    // 즐겨찾기 토글
+    document.getElementById('favorite-btn').onclick = async function () {
+      const btn = this;
+      const productId = new URLSearchParams(window.location.search).get('productId');
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!user || !user.email || !user.provider) {
+        alert('로그인이 필요합니다.');
+        window.location.href = 'index.html#login';
+        return;
+      }
+      const email = user.email;
+      const provider = user.provider;
+      const isActive = btn.classList.contains('active');
+
+      try {
+        if (isActive) {
+          await fetch(`${API_BASE}/api/favorites`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, provider, product_id: productId })
+          });
+          btn.classList.remove('active');
+          btn.textContent = '☆';
+        } else {
+          await fetch(`${API_BASE}/api/favorites`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, provider, product_id: productId })
+          });
+          btn.classList.add('active');
+          btn.textContent = '★';
+        }
+      } catch (err) {
+        console.error('즐겨찾기 처리 오류:', err);
+        alert('서버 오류로 즐겨찾기 처리에 실패했습니다.');
       }
     };
+
+    // 페이지 로드 시 초기화
+    document.addEventListener('DOMContentLoaded', async function () {
+      // 로그인 상태 확인
+      checkLoginStatus();
+      
+      // 즐겨찾기 상태 초기화
+      const productId = new URLSearchParams(window.location.search).get('productId');
+      const btn = document.getElementById('favorite-btn');
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!btn || !productId || !user?.email || !user?.provider) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
+        const favorites = await res.json();
+        if (!Array.isArray(favorites)) return;
+        const isFavorite = favorites.some(item => item.product_id === productId);
+        btn.classList.toggle('active', isFavorite);
+        btn.textContent = isFavorite ? '★' : '☆';
+      } catch (err) {
+        console.error('즐겨찾기 초기화 오류:', err);
+      }
+    });
   </script>
+
 </body>
 </html> 

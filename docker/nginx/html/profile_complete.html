@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프로필 정보 완성 - NutriLogic</title>
+    <link rel="stylesheet" href="css/common.css">
+    <link rel="stylesheet" href="css/profile.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo-container">
+                <div class="nutria-running">
+                    <img src="public/assets/nutria_running.gif" alt="뛰어다니는 뉴트리아" onerror="this.src='public/assets/nutrilogic_con.png'">
+                </div>
+            </div>
+            <h1>프로필 정보 완성</h1>
+            <p>더 나은 서비스를 위해 추가 정보를 입력해주세요</p>
+        </div>
+
+        <div class="user-info">
+            <h3>현재 정보</h3>
+            <div class="info-item">
+                <span class="info-label">이름:</span>
+                <span class="info-value" id="current-name">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">이메일:</span>
+                <span class="info-value" id="current-email">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">로그인 방식:</span>
+                <span class="info-value" id="current-provider">-</span>
+            </div>
+        </div>
+
+        <form id="profile-form">
+            <div class="form-group">
+                <label for="birthdate">생년월일 <span class="required">*</span></label>
+                <div class="birthdate-row">
+                    <select id="birthyear" name="birthyear" required>
+                        <option value="">년도</option>
+                    </select>
+                    <select id="birthmonth" name="birthmonth" required>
+                        <option value="">월</option>
+                    </select>
+                    <select id="birthday" name="birthday" required>
+                        <option value="">일</option>
+                    </select>
+                </div>
+                <div class="error" id="birthdate-error"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="gender">성별 <span class="optional">(선택사항)</span></label>
+                <select id="gender" name="gender">
+                    <option value="">선택하세요</option>
+                    <option value="male">남성</option>
+                    <option value="female">여성</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary">정보 저장</button>
+            </div>
+
+            <div class="form-group">
+                <button type="button" class="btn btn-secondary" onclick="skipProfile()">나중에 입력</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://192.168.0.4:8000/api';
+
+        // 페이지 로드 시 현재 사용자 정보 표시
+        document.addEventListener('DOMContentLoaded', function() {
+            const user = JSON.parse(localStorage.getItem('user') || 'null');
+            if (!user || !user.email) {
+                alert('로그인이 필요합니다.');
+                window.location.href = 'signup.html';
+                return;
+            }
+
+            // 생년월일 드롭다운 옵션 생성
+            initializeBirthdateDropdowns();
+
+            // 현재 정보 표시
+            document.getElementById('current-name').textContent = user.name || '-';
+            document.getElementById('current-email').textContent = user.email || '-';
+            document.getElementById('current-provider').textContent = getProviderName(user.provider);
+
+            // 기존 정보가 있으면 미리 채우기
+            if (user.birthyear) {
+                document.getElementById('birthyear').value = user.birthyear;
+            }
+            if (user.birthdate) {
+                // birthdate에서 월/일 추출 (YYYY-MM-DD 형식)
+                const dateParts = user.birthdate.split('-');
+                if (dateParts.length === 3) {
+                    document.getElementById('birthmonth').value = dateParts[1];
+                    document.getElementById('birthday').value = dateParts[2];
+                }
+            }
+            if (user.gender) {
+                document.getElementById('gender').value = user.gender;
+            }
+        });
+
+        // 생년월일 드롭다운 초기화
+        function initializeBirthdateDropdowns() {
+            const yearSelect = document.getElementById('birthyear');
+            const monthSelect = document.getElementById('birthmonth');
+            const daySelect = document.getElementById('birthday');
+
+            // 년도 옵션 (1900년 ~ 현재년도)
+            const currentYear = new Date().getFullYear();
+            for (let year = currentYear; year >= 1900; year--) {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = year + '년';
+                yearSelect.appendChild(option);
+            }
+
+            // 월 옵션 (1~12월)
+            for (let month = 1; month <= 12; month++) {
+                const option = document.createElement('option');
+                option.value = month.toString().padStart(2, '0');
+                option.textContent = month + '월';
+                monthSelect.appendChild(option);
+            }
+
+            // 일 옵션 (1~31일)
+            for (let day = 1; day <= 31; day++) {
+                const option = document.createElement('option');
+                option.value = day.toString().padStart(2, '0');
+                option.textContent = day + '일';
+                daySelect.appendChild(option);
+            }
+        }
+
+        // 제공자 이름 변환
+        function getProviderName(provider) {
+            const names = {
+                'google': '구글',
+                'kakao': '카카오',
+                'naver': '네이버'
+            };
+            return names[provider] || provider;
+        }
+
+        // 폼 제출 처리
+        document.getElementById('profile-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const birthyear = document.getElementById('birthyear').value;
+            const birthmonth = document.getElementById('birthmonth').value;
+            const birthday = document.getElementById('birthday').value;
+            const gender = document.getElementById('gender').value;
+            
+            // gender 값을 DB 형식에 맞게 변환
+            let dbGender = null;
+            if (gender === 'male') {
+                dbGender = 'M';
+            } else if (gender === 'female') {
+                dbGender = 'F';
+            }
+
+            // 유효성 검사
+            let isValid = true;
+            
+            // 생년월일 검사
+            if (!birthyear || !birthmonth || !birthday) {
+                document.getElementById('birthdate-error').textContent = '생년월일을 모두 선택해주세요.';
+                isValid = false;
+            } else {
+                document.getElementById('birthdate-error').textContent = '';
+            }
+
+            if (!isValid) return;
+
+            // birthdate 조합 (YYYY-MM-DD 형식)
+            const birthdate = `${birthyear}-${birthmonth}-${birthday}`;
+
+            // 나이 계산
+            const currentYear = new Date().getFullYear();
+            const age = currentYear - parseInt(birthyear);
+
+            const user = JSON.parse(localStorage.getItem('user') || 'null');
+            
+            // 업데이트할 사용자 데이터
+            const updateData = {
+                email: user.email,
+                provider: user.provider,  // Provider 정보 추가
+                birthyear: parseInt(birthyear),
+                birthdate: birthdate,
+                age: age,
+                gender: dbGender
+            };
+
+            console.log('서버로 전송할 데이터:', updateData);
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/users`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(updateData)
+                });
+
+                if (response.ok) {
+                    // 로컬 스토리지 업데이트
+                    const updatedUser = { ...user, ...updateData };
+                    localStorage.setItem('user', JSON.stringify(updatedUser));
+                    
+                    alert('프로필 정보가 성공적으로 저장되었습니다!');
+                    window.location.href = 'index.html';
+                } else {
+                    const error = await response.json();
+                    console.error('서버 응답 에러:', error);
+                    alert('저장 중 오류가 발생했습니다: ' + (error.error || '알 수 없는 오류'));
+                }
+            } catch (error) {
+                console.error('프로필 업데이트 오류:', error);
+                alert('서버와 통신 중 오류가 발생했습니다.');
+            }
+        });
+
+        // 나중에 입력 버튼
+        function skipProfile() {
+            if (confirm('프로필 정보 입력을 건너뛰시겠습니까?\n나중에 마이페이지에서 언제든지 수정할 수 있습니다.')) {
+                window.location.href = 'index.html';
+            }
+        }
+    </script>
+</body>
+</html> 

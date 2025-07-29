@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>카카오 로그인 리다이렉트</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/callback.css">
+</head>
+<body>
+  <!-- 카카오 OAuth 콜백 처리 페이지 -->
+  <!-- 
+    현재 카카오 로그인은 JavaScript SDK 방식을 사용합니다.
+    JavaScript SDK는 내부적으로 OAuth 프로토콜을 구현하므로
+    표준 OAuth 로그인과 동일한 보안성을 제공합니다.
+    
+    이 페이지는 카카오 개발자 콘솔에서 설정된 콜백 URL로
+    호출되지만, 실제 인증 처리는 signup.html에서 JavaScript SDK로 수행됩니다.
+  -->
+  <div class="redirect-container">
+    <div class="message">카카오 로그인 페이지로 이동합니다...</div>
+  </div>
+
+  <script>
+    // ==================== 카카오 OAuth 콜백 처리 ====================
+    // 
+    // 현재 카카오 로그인 방식:
+    // 1. JavaScript SDK 방식 (signup.html에서 처리)
+    //    - window.Kakao.Auth.login() 사용
+    //    - OAuth 프로토콜을 내부적으로 구현
+    //    - 같은 페이지에서 인증 완료
+    //
+    // 2. 이 콜백 페이지의 역할:
+    //    - 카카오 개발자 콘솔에서 설정된 콜백 URL
+    //    - 실제 인증 처리는 하지 않음 (JavaScript SDK가 처리)
+    //    - 단순히 signup.html로 리다이렉트
+    //
+    // 3. OAuth vs JavaScript SDK:
+    //    - OAuth: 인증을 위한 표준 프로토콜
+    //    - JavaScript SDK: OAuth를 쉽게 사용하기 위한 라이브러리
+    //    - 둘 다 동일한 보안성과 표준을 따름
+    //
+    // 4. 왜 이 페이지가 호출되는가:
+    //    - 카카오 개발자 콘솔에서 콜백 URL이 설정되어 있음
+    //    - 레거시 설정으로 인해 호출되지만 실제로는 불필요
+    //    - JavaScript SDK는 콜백 페이지 없이도 동작 가능
+    //
+    document.addEventListener('DOMContentLoaded', function() {
+      // 카카오 OAuth 인증 과정에서 실제로 호출되는 콜백 페이지
+      // JavaScript SDK 방식으로 변경했지만 OAuth 콜백 URL로 여전히 사용됨
+      // 사용자를 signup 페이지로 리다이렉트 (2초 후)
+      setTimeout(function() {
+        window.location.href = 'signup.html';
+      }, 2000);
+    });
+  </script>
+</body>
+</html> 

@@ -3,224 +3,816 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nutri Logic - 영양제 추천</title>
-  <style>
-    body {
-      background: linear-gradient(135deg, #f5f3ea 0%, #e6f3ff 100%);
-      font-family: 'Segoe UI', 'Apple SD Gothic Neo', Arial, sans-serif;
-      margin: 0;
-      min-height: 100vh;
-    }
-    .header {
-      background: #fff;
-      border-bottom: 1px solid #e0e0d0;
-      box-shadow: 0 2px 8px rgba(53,82,58,0.04);
-      padding: 24px 0 16px 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-    .header-inner {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-    }
-    .logo-img {
-      width: 48px;
-      height: 48px;
-      object-fit: contain;
-      display: block;
-    }
-    .brand {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .brand-title {
-      font-size: 2rem;
-      font-weight: bold;
-      color: #35523a;
-      line-height: 1.1;
-    }
-    .brand-desc {
-      font-size: 0.9rem;
-      color: #35523a;
-      letter-spacing: 0.12em;
-      font-weight: 600;
-    }
-    .main {
-      max-width: 700px;
-      margin: 32px auto 0 auto;
-      background: #fff;
-      border-radius: 18px;
-      box-shadow: 0 4px 24px rgba(53,82,58,0.07);
-      padding: 32px 24px 40px 24px;
-    }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 32px;
-    }
-    .tab {
-      flex: 1;
-      padding: 12px 0;
-      border-radius: 8px;
-      background: #e6f3ee;
-      color: #35523a;
-      font-weight: bold;
-      text-align: center;
-      font-size: 1.1rem;
-      border: none;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    .tab.active {
-      background: #35523a;
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(53,82,58,0.08);
-    }
-    .section-title {
-      color: #35523a;
-      font-size: 1.2rem;
-      font-weight: bold;
-      margin-bottom: 18px;
-      margin-top: 0;
-    }
-    .categories {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 24px;
-    }
-    .category {
-      background: #e6f3ee;
-      color: #35523a;
-      border-radius: 8px;
-      padding: 8px 18px;
-      font-size: 1rem;
-      font-weight: 500;
-      border: 1px solid #e0e0d0;
-    }
-    .products {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 18px;
-      margin-bottom: 32px;
-    }
-    .product-card {
-      background: #f5f3ea;
-      border-radius: 12px;
-      padding: 18px 12px;
-      box-shadow: 0 2px 8px rgba(53,82,58,0.06);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-    .product-emoji {
-      font-size: 2.2rem;
-    }
-    .product-name {
-      font-weight: bold;
-      color: #35523a;
-      font-size: 1.05rem;
-      margin-bottom: 2px;
-    }
-    .product-manuf {
-      color: #888;
-      font-size: 0.95rem;
-      margin-bottom: 2px;
-    }
-    .product-nutrients {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-      margin-bottom: 2px;
-    }
-    .nutrient {
-      background: #e6f3ee;
-      color: #35523a;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      padding: 2px 8px;
-    }
-    .product-price {
-      color: #35523a;
-      font-weight: bold;
-      font-size: 1.1rem;
-      margin-bottom: 2px;
-    }
-    .product-rating {
-      color: #b2bfae;
-      font-size: 0.95rem;
-    }
-    .chatbot-box {
-      background: #e6f3ee;
-      border-radius: 10px;
-      padding: 18px 16px;
-      color: #35523a;
-      font-size: 1rem;
-      margin-top: 18px;
-      text-align: center;
-    }
-    @media (max-width: 900px) {
-      .main { padding: 18px 4vw 24px 4vw; }
-      .products { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width: 600px) {
-      .main { padding: 8px 2vw 16px 2vw; }
-      .products { grid-template-columns: 1fr; }
-    }
-  </style>
+  <title>Nutri Logic 프리미엄 추천 - RE4DAY 스타일</title>
+  <link rel="stylesheet" href="css/common.css?v=16">
+  <link rel="stylesheet" href="css/nutrilogic.css?v=16">
 </head>
 <body>
+  <!-- 헤더 섹션 (로고, 사용자 인증) -->
   <div class="header">
-    <div class="header-inner" style="display:flex;align-items:center;justify-content:center;position:relative;width:100%;">
-      <div style="display:flex;align-items:center;gap:18px;">
-        <a href="index.html" style="display:inline-block;"><img class="logo-img" src="public/assets/nutrilogic_logo.png" alt="Nutri Logic 로고" onerror="this.style.display='none'" style="cursor:pointer;" /></a>
-        <a href="index.html" style="text-decoration:none;cursor:pointer;">
-          <div class="brand">
-            <div class="brand-title">Nutri Logic</div>
-            <div class="brand-desc">SUPPLEMENT RECOMMENDATIONS</div>
-          </div>
-        </a>
+    <div class="header-inner">
+      <!-- 로고 영역 (클릭 시 홈으로 이동) -->
+      <div class="logo-section" onclick="goToHome()">
+        <img class="logo-img" src="public/assets/leaf_ver_icon.png" alt="Nutri Logic 로고" onerror="this.style.display='none'" />
+        <div>
+          <div class="brand-title">Nutri Logic</div>
+          <div class="brand-desc">PREMIUM SUPPLEMENTS</div>
+        </div>
       </div>
-      <button onclick="window.open('signup.html','_blank')" style="position:absolute;right:0;top:50%;transform:translateY(-50%);background:#fff;color:#35523a;border:1.5px solid #35523a;border-radius:7px;padding:7px 18px;font-size:1.05rem;font-weight:500;cursor:pointer;box-shadow:0 1px 4px rgba(53,82,58,0.06);transition:background 0.2s;">소셜 로그인</button>
+      <!-- 사용자 인증 섹션 (로그인/로그아웃, 마이페이지) -->
+      <div class="auth-section">
+        <div id="user-info" class="user-info" style="display:none;">
+          <span id="user-nickname" class="user-nickname"></span>
+          <button class="auth-btn mypage-btn" onclick="window.location.href='mypage.html'">마이페이지</button>
+          <button id="logout-btn" class="auth-btn logout-btn" onclick="handleLogout()">로그아웃</button>
+        </div>
+        <button id="login-btn" class="auth-btn login-btn" onclick="window.location.href='signup.html'">소셜 로그인</button>
+      </div>
     </div>
   </div>
+  
+  <!-- 메인 콘텐츠 영역 -->
   <div class="main">
-    <div class="tabs">
-      <button class="tab active" id="tab-search" onclick="showTab('search')">검색</button>
-      <button class="tab" id="tab-category" onclick="showTab('category')">카테고리</button>
-      <button class="tab" id="tab-chatbot" onclick="showTab('chatbot')">증상 상담</button>
-    </div>
-    <!-- 검색 탭 -->
-    <div id="section-search">
-      <div class="section-title">제품 및 영양성분 검색</div>
-      <div style="margin-bottom:18px;">
-        <input id="search-input" type="text" placeholder="제품명 또는 영양성분을 입력하세요 (예: 비타민 D, 칼슘)"
-          style="width:100%;padding:12px 14px;font-size:1rem;border-radius:8px;border:1px solid #e0e0d0;outline:none;box-sizing:border-box;"
-          oninput="handleSearch()">
+    <!-- 대형 메인 배너 (히어로 섹션) -->
+    <div class="main-banner">
+      <div class="main-banner-content">
+        <div class="main-banner-title">당신의 건강, Nutri Logic과 함께</div>
+        <div class="main-banner-desc">프리미엄 영양제 추천!<br>과학과 자연이 만나는 건강 솔루션을 경험하세요.</div>
+        <button class="main-banner-btn" onclick="window.location.href='chatbot.html'">맞춤 추천 받기</button>
       </div>
-      <div id="search-results"></div>
-    </div>
-    <!-- 카테고리 탭 -->
-    <div id="section-category" style="display:none;">
-      <div class="section-title">카테고리별 영양제</div>
-      <div class="categories" id="category-list"></div>
-      <div id="category-results"></div>
-    </div>
-    <!-- 챗봇 탭 -->
-    <div id="section-chatbot" style="display:none;">
-      <div class="section-title">증상 기반 영양제 상담</div>
-      <div id="chatbot-messages" style="height:220px;overflow-y:auto;background:#e6f3ee;border-radius:10px;padding:16px 10px 10px 10px;margin-bottom:12px;"></div>
-      <div style="display:flex;gap:8px;">
-        <input id="chatbot-input" type="text" placeholder="증상을 설명해주세요..." style="flex:1;padding:10px 12px;font-size:1rem;border-radius:8px;border:1px solid #e0e0d0;outline:none;" onkeypress="if(event.key==='Enter'){handleChatSubmit();}">
-        <button onclick="handleChatSubmit()" style="padding:10px 18px;background:#35523a;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">전송</button>
+      <div class="main-banner-img" style="border-radius:28px;border:2px solid #e6b85c;background:#e6b85c;padding:2px;box-sizing:border-box;">
+        <img src="public/assets/leaf_ver_con.png" alt="메인 배너 이미지" style="width:100%;height:100%;object-fit:contain;border-radius:26px;" />
       </div>
-      <div id="chatbot-recommend"></div>
+    </div>
+    
+    <!-- 브랜드 강조 섹션 (플랫폼 소개) -->
+    <div class="brand-section">
+      <div>
+        <div class="brand-section-title">Nutri Logic, 영양제 추천 플랫폼</div>
+        <div class="brand-section-desc">최고의 원료와 과학적 배합으로<br>당신의 건강을 책임집니다.</div>
+      </div>
+      <div class="brand-section-img" style="border-radius:28px;border:2px solid #e6b85c;background:#e6b85c;padding:2px;box-sizing:border-box;">
+        <img src="public/assets/leaf_ver_con.png" alt="브랜드 이미지" style="width:100%;height:100%;object-fit:contain;border-radius:26px;" />
+      </div>
+    </div>
+    
+
+    
+    <!-- 검색/카테고리 섹션 (제품 검색 및 증상별 분류) -->
+    <div class="white-section" style="max-width:1280px;margin:32px auto 0 auto;padding:0;border-radius:18px;box-shadow:0 8px 32px rgba(0,0,0,0.12);background:#fff;display:flex;flex-direction:column;overflow:hidden;">
+      <!-- 탭 네비게이션 (검색/카테고리 전환) -->
+      <div class="tabs" style="margin:0;padding-top:12px;background:#fff;border-radius:0;box-shadow:none;z-index:1;position:relative;">
+        <button class="tab active" id="tab-search" onclick="showTab('search')">검색</button>
+        <button class="tab" id="tab-category" onclick="showTab('category')">카테고리</button>
+      </div>
+      <!-- 검색 탭 콘텐츠 (제품명/영양성분 검색) -->
+      <div id="section-search" class="section active" style="padding:0 24px 24px 24px;margin:0;border-radius:0;">
+        <div class="section-title">제품 및 영양성분 검색</div>
+        <div style="margin-bottom:18px;">
+          <input id="search-input" type="text" placeholder="제품명 또는 영양성분을 입력하세요 (예: 비타민 D, 오메가3)"
+            class="search-input" oninput="handleSearch()">
+        </div>
+        <div id="search-results"></div>
+      </div>
+      <!-- 카테고리 탭 콘텐츠 (증상별 영양제 분류) -->
+      <div id="section-category" class="section" style="display:none;padding:24px 24px 24px 24px;margin:0;border-radius:0;">
+        <div class="section-title">카테고리별 영양제</div>
+        <div class="categories" id="category-list"></div>
+        <div id="category-results"></div>
+      </div>
+    </div>
+    
+    <!-- 랭킹 섹션 (인기 영양제 순위) -->
+    <div id="rankings-section" class="white-section rankings-section" style="max-width:1280px;margin:32px auto 0 auto;padding:24px;border-radius:18px;box-shadow:0 8px 32px rgba(0,0,0,0.12);background:#fff;">
+      <div class="section-title">인기 영양제 랭킹</div>
+      
+      <!-- 랭킹 카테고리 탭 (전체/성별연령대/영양성분별) -->
+      <div class="ranking-tabs">
+        <button class="ranking-tab active" onclick="showRankingCategory('overall')">전체</button>
+        <button class="ranking-tab" onclick="showRankingCategory('demographic')">성별/연령대</button>
+        <button class="ranking-tab" onclick="showRankingCategory('nutrient')">영양성분</button>
+      </div>
+      
+      <!-- 전체 랭킹 콘텐츠 (모든 사용자의 즐겨찾기 기준) -->
+      <div id="ranking-overall" class="ranking-content active">
+        <div class="ranking-description">모든 사용자의 즐겨찾기 기준 인기 영양제</div>
+        <div id="overall-rankings" class="rankings-list"></div>
+      </div>
+      
+      <!-- 성별/연령대별 랭킹 콘텐츠 (필터링된 인기 제품) -->
+      <div id="ranking-demographic" class="ranking-content">
+        <div class="ranking-description">성별과 연령대별 인기 영양제</div>
+        <div class="ranking-filters">
+          <select id="gender-filter" onchange="loadDemographicRankings()">
+            <option value="">전체 성별</option>
+            <option value="M">남성</option>
+            <option value="F">여성</option>
+          </select>
+          <select id="age-filter" onchange="loadDemographicRankings()">
+            <option value="">전체 연령대</option>
+            <option value="10대">10대</option>
+            <option value="20대">20대</option>
+            <option value="30대">30대</option>
+            <option value="40대">40대</option>
+            <option value="50대">50대</option>
+            <option value="60대+">60대+</option>
+          </select>
+        </div>
+        <div id="demographic-rankings" class="rankings-list"></div>
+      </div>
+      
+      <!-- 영양성분별 랭킹 콘텐츠 (영양성분 기준 인기 제품) -->
+      <div id="ranking-nutrient" class="ranking-content">
+        <div class="ranking-description">영양성분별 인기 영양제</div>
+        <div class="ranking-filters">
+          <select id="nutrient-filter" onchange="loadNutrientRankings()">
+            <option value="">전체 영양성분</option>
+          </select>
+        </div>
+        <div id="nutrient-rankings" class="rankings-list"></div>
+      </div>
     </div>
   </div>
+  
+  <!-- FDA 주의사항 팝업 (영양성분 정보 및 연구결과 표시) -->
+  <div class="fda-popup-overlay" id="fda-popup-overlay">
+    <div class="fda-popup">
+      <div class="fda-popup-header">
+        <h3 class="fda-popup-title" id="fda-popup-title">⚠️ FDA 주의사항 및 논문 분석</h3>
+        <button class="fda-popup-close" onclick="hideFDAPopup()">&times;</button>
+      </div>
+      <div class="fda-popup-content" id="fda-popup-content">
+        <!-- 동적으로 내용이 채워집니다 -->
+      </div>
+    </div>
+  </div>
+  
+  <!-- JavaScript 파일 로드 -->
   <script src="js/nutrilogic.js"></script>
+  <script>
+    // ==================== 페이지 초기화 ====================
+    // 페이지 로드 시 초기화 (로그인 상태 확인, 즐겨찾기 로드, 랭킹 시스템 초기화)
+    document.addEventListener('DOMContentLoaded', function() {
+      checkLoginStatus();
+      loadFavoritesFromServer(); // 즐겨찾기 목록 불러오기
+      updateFavoriteStars();
+      loadNutrientOptions();
+      loadOverallRankings();
+      loadCategories();
+    });
+
+    // ==================== 로그인 상태 관리 ====================
+    // 로그인 상태 확인 (localStorage의 사용자 정보를 확인하여 UI 업데이트)
+    function checkLoginStatus() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      const loginBtn = document.getElementById('login-btn');
+      const userInfo = document.getElementById('user-info');
+      const userNickname = document.getElementById('user-nickname');
+      
+      if (user && (user.name || user.username) && user.email) {
+        loginBtn.style.display = 'none';
+        userInfo.style.display = 'flex';
+        userNickname.textContent = (user.name || user.username) + '님';
+        updateUserDataFromServer(user);
+      } else {
+        loginBtn.style.display = 'block';
+        userInfo.style.display = 'none';
+      }
+    }
+
+    // 서버에서 사용자 데이터 업데이트 (서버의 최신 사용자 정보로 localStorage 업데이트)
+    async function updateUserDataFromServer(user) {
+      if (!user || !user.email) return;
+      
+      try {
+        const response = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
+        
+        if (response.ok) {
+          const userDataFromServer = await response.json();
+          localStorage.setItem('user', JSON.stringify(userDataFromServer));
+          
+          const userNickname = document.getElementById('user-nickname');
+          const newName = userDataFromServer.username || userDataFromServer.name || user.name;
+          if (userNickname.textContent !== newName + '님') {
+            userNickname.textContent = newName + '님';
+          }
+        } else {
+          localStorage.removeItem('user');
+          const loginBtn = document.getElementById('login-btn');
+          const userInfo = document.getElementById('user-info');
+          loginBtn.style.display = 'block';
+          userInfo.style.display = 'none';
+        }
+      } catch (error) {
+        console.error('사용자 정보 업데이트 오류:', error);
+      }
+    }
+
+    // ==================== 로그아웃 처리 ====================
+    // 로그아웃 처리 (localStorage에서 사용자 정보 삭제 및 UI 업데이트)
+    function handleLogout() {
+      if (!confirm('로그아웃하시겠습니까?')) {
+        return;
+      }
+      
+      try {
+        const user = JSON.parse(localStorage.getItem('user') || 'null');
+        
+        // 제공자별 로그아웃 처리 (카카오, 네이버 등 소셜 로그인별 차별화된 처리)
+        if (user && user.provider) {
+          if (user.provider === 'kakao') {
+            console.log('카카오 로그아웃 - localStorage 삭제로 처리');
+          } else if (user.provider === 'naver') {
+            console.log('네이버 로그아웃 - access_token 만료됨');
+          }
+        }
+        
+        localStorage.removeItem('user');
+        favoriteIds = [];
+        
+        const loginBtn = document.getElementById('login-btn');
+        const userInfo = document.getElementById('user-info');
+        loginBtn.style.display = 'block';
+        userInfo.style.display = 'none';
+        
+        alert('로그아웃이 완료되었습니다.');
+        window.location.replace('index.html');
+        
+      } catch (error) {
+        console.error('로그아웃 중 오류 발생:', error);
+        alert('로그아웃 중 오류가 발생했습니다: ' + error.message);
+      }
+    }
+
+    // ==================== 네비게이션 ====================
+    // 홈으로 이동 (메인 페이지 리다이렉트 또는 현재 페이지 초기화)
+    function goToHome() {
+      if (window.location.pathname.endsWith('index.html') || window.location.pathname.endsWith('/')) {
+        showTab('search');
+        document.getElementById('search-input').value = '';
+        document.getElementById('search-results').innerHTML = '';
+        return;
+      }
+      window.location.href = 'index.html';
+    }
+
+    // ==================== 탭 전환 ====================
+    // 탭 전환 함수 (검색, 카테고리 탭 간 전환)
+    function showTab(tabName) {
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      
+      document.querySelectorAll('.section').forEach(section => {
+        section.classList.remove('active');
+      });
+      
+      document.getElementById(`tab-${tabName}`).classList.add('active');
+      document.getElementById(`section-${tabName}`).classList.add('active');
+      
+      // 카테고리 탭 클릭 시 첫 번째 카테고리 자동 선택
+      if (tabName === 'category') {
+        setTimeout(() => {
+          const firstCategory = document.querySelector('.category');
+          if (firstCategory && !firstCategory.classList.contains('selected')) {
+            firstCategory.click();
+          }
+        }, 100);
+      }
+    }
+
+    // ==================== FDA 팝업 관리 ====================
+    // FDA 팝업 표시 (영양성분 정보 및 연구결과 표시용)
+    function showFDAPopup() {
+      const overlay = document.getElementById('fda-popup-overlay');
+      overlay.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
+    
+    // FDA 팝업 숨기기
+    function hideFDAPopup() {
+      const overlay = document.getElementById('fda-popup-overlay');
+      overlay.style.display = 'none';
+      document.body.style.overflow = 'auto';
+    }
+    
+    // 영양성분별 FDA 팝업 표시 (영양성분 상세 정보)
+    function showNutrientFDAPopup(nutrientKey) {
+      const nutrientData = window.FDA_NUTRIENT_DATA ? window.FDA_NUTRIENT_DATA[nutrientKey] : null;
+      if (!nutrientData) return;
+      
+      document.getElementById('fda-popup-title').textContent = nutrientData.title;
+      
+      const contentDiv = document.getElementById('fda-popup-content');
+      contentDiv.innerHTML = nutrientData.sections.map(section => `
+        <div class="fda-section">
+          <div class="fda-section-title">
+            ${section.title}
+          </div>
+          <div class="fda-section-content">
+            ${section.content}
+          </div>
+        </div>
+      `).join('');
+      
+      showFDAPopup();
+    }
+    
+    // ==================== 팝업 이벤트 리스너 ====================
+    // 팝업 외부 클릭 시 닫기
+    document.getElementById('fda-popup-overlay').addEventListener('click', function(e) {
+      if (e.target === this) {
+        hideFDAPopup();
+      }
+    });
+    
+    // ESC 키로 팝업 닫기
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        const overlay = document.getElementById('fda-popup-overlay');
+        if (overlay.style.display === 'flex') {
+          hideFDAPopup();
+        }
+      }
+    });
+    
+    // ==================== 랭킹 시스템 ====================
+    // 랭킹 시스템 관련 변수
+    let rankingOptions = null;
+    
+    // 랭킹 카테고리 전환 (전체/성별연령대/영양성분별)
+    function showRankingCategory(category) {
+      document.querySelectorAll('.ranking-tab').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.ranking-content').forEach(content => content.classList.remove('active'));
+      
+      document.querySelector(`[onclick="showRankingCategory('${category}')"]`).classList.add('active');
+      document.getElementById(`ranking-${category}`).classList.add('active');
+      
+      if (category === 'overall') {
+        loadOverallRankings();
+      } else if (category === 'demographic') {
+        loadDemographicRankings();
+      } else if (category === 'nutrient') {
+        loadNutrientRankings();
+      }
+    }
+    
+    // 전체 랭킹 로드 (모든 사용자의 즐겨찾기 기준)
+    async function loadOverallRankings() {
+      const container = document.getElementById('overall-rankings');
+      container.innerHTML = '<div class="loading">랭킹을 불러오는 중...</div>';
+      
+      try {
+        const response = await fetch('http://192.168.0.4:8000/api/rankings?category=overall');
+        const rankings = await response.json();
+        
+        if (rankings.length === 0) {
+          container.innerHTML = '<div class="no-data">아직 즐겨찾기된 제품이 없습니다.</div>';
+          return;
+        }
+        
+        const html = rankings.map((item, index) => `
+          <div class="ranking-item" onclick="openProductDetail('${item.product_id}')">
+            <div class="ranking-number ${index < 3 ? `rank-${index + 1}` : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
+            <div class="ranking-product">
+              <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" 
+                   class="ranking-image" onerror="this.src='images/vitamin_supplements.jpg'">
+              <div class="ranking-info">
+                <div class="ranking-name">${item.product_name}</div>
+                <div class="ranking-brand">${item.brand || '제조사 정보 없음'}</div>
+                <div class="ranking-nutrient">${item.nutrient_name || '영양성분 정보 없음'}</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        
+        container.innerHTML = html;
+      } catch (error) {
+        console.error('전체 랭킹 로드 오류:', error);
+        container.innerHTML = '<div class="error">랭킹을 불러오는 중 오류가 발생했습니다.</div>';
+      }
+    }
+    
+    // 성별/연령대별 랭킹 로드 (필터링된 인기 제품)
+    async function loadDemographicRankings() {
+      const container = document.getElementById('demographic-rankings');
+      const gender = document.getElementById('gender-filter').value;
+      const ageGroup = document.getElementById('age-filter').value;
+      
+      container.innerHTML = '<div class="loading">랭킹을 불러오는 중...</div>';
+      
+      try {
+        let url = 'http://192.168.0.4:8000/api/rankings?category=demographic';
+        if (gender) url += `&gender=${gender}`;
+        if (ageGroup) url += `&age_group=${ageGroup}`;
+        
+        const response = await fetch(url);
+        const rankings = await response.json();
+        
+        if (rankings.length === 0) {
+          container.innerHTML = '<div class="no-data">해당 조건의 즐겨찾기된 제품이 없습니다.</div>';
+          return;
+        }
+        
+        const html = rankings.map((item, index) => `
+          <div class="ranking-item" onclick="openProductDetail('${item.product_id}')">
+            <div class="ranking-number ${index < 3 ? `rank-${index + 1}` : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
+            <div class="ranking-product">
+              <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" 
+                   class="ranking-image" onerror="this.src='images/vitamin_supplements.jpg'">
+              <div class="ranking-info">
+                <div class="ranking-name">${item.product_name}</div>
+                <div class="ranking-brand">${item.brand || '제조사 정보 없음'}</div>
+                <div class="ranking-nutrient">${item.nutrient_name || '영양성분 정보 없음'}</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        
+        container.innerHTML = html;
+      } catch (error) {
+        console.error('성별/연령대별 랭킹 로드 오류:', error);
+        container.innerHTML = '<div class="error">랭킹을 불러오는 중 오류가 발생했습니다.</div>';
+      }
+    }
+    
+    // 영양성분별 랭킹 로드 (영양성분 기준 인기 제품)
+    async function loadNutrientRankings() {
+      const container = document.getElementById('nutrient-rankings');
+      const nutrient = document.getElementById('nutrient-filter').value;
+      
+      container.innerHTML = '<div class="loading">랭킹을 불러오는 중...</div>';
+      
+      try {
+        let url = 'http://192.168.0.4:8000/api/rankings?category=nutrient';
+        if (nutrient) url += `&nutrient=${nutrient}`;
+        
+        const response = await fetch(url);
+        const rankings = await response.json();
+        
+        if (rankings.length === 0) {
+          container.innerHTML = '<div class="no-data">해당 영양성분의 즐겨찾기된 제품이 없습니다.</div>';
+          return;
+        }
+        
+        if (!nutrient) {
+          // 중복된 영양성분 제거
+          const uniqueNutrients = [];
+          const seenNutrients = new Set();
+          
+          rankings.forEach(item => {
+            if (!seenNutrients.has(item.nutrient_name)) {
+              seenNutrients.add(item.nutrient_name);
+              uniqueNutrients.push(item);
+            }
+          });
+          
+          const html = uniqueNutrients.map((item, index) => `
+            <div class="ranking-item">
+              <div class="ranking-number ${index < 3 ? `rank-${index + 1}` : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
+              <div class="ranking-product">
+                <div class="ranking-info">
+                  <div class="ranking-name">${item.nutrient_name}</div>
+                </div>
+              </div>
+            </div>
+          `).join('');
+          container.innerHTML = html;
+        } else {
+          const html = rankings.map((item, index) => `
+            <div class="ranking-item" onclick="openProductDetail('${item.product_id}')">
+              <div class="ranking-number ${index < 3 ? `rank-${index + 1}` : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
+              <div class="ranking-product">
+                <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" 
+                     class="ranking-image" onerror="this.src='images/vitamin_supplements.jpg'">
+                <div class="ranking-info">
+                  <div class="ranking-name">${item.product_name}</div>
+                  <div class="ranking-brand">${item.brand || '제조사 정보 없음'}</div>
+                  <div class="ranking-nutrient">${item.nutrient_name || '영양성분 정보 없음'}</div>
+                </div>
+              </div>
+            </div>
+          `).join('');
+          container.innerHTML = html;
+        }
+      } catch (error) {
+        console.error('영양성분별 랭킹 로드 오류:', error);
+        container.innerHTML = '<div class="error">랭킹을 불러오는 중 오류가 발생했습니다.</div>';
+      }
+    }
+    
+    // ==================== 제품 상세 페이지 이동 ====================
+    // 제품 상세 페이지로 이동 (제품 ID를 파라미터로 전달)
+    function openProductDetail(productId) {
+      window.location.href = `product_detail.html?productId=${productId}`;
+    }
+    
+    // ==================== 영양성분 옵션 관리 ====================
+    // 영양성분 옵션 로드 (랭킹 필터용 드롭다운 옵션)
+    async function loadNutrientOptions() {
+      try {
+        const response = await fetch('http://192.168.0.4:8000/api/rankings/options');
+        const options = await response.json();
+        
+        const nutrientFilter = document.getElementById('nutrient-filter');
+        nutrientFilter.innerHTML = '<option value="">전체 영양성분</option>';
+        
+        // 중복된 영양성분 제거
+        const seenNutrients = new Set();
+        
+        options.nutrients.forEach(nutrient => {
+          if (!seenNutrients.has(nutrient.name)) {
+            seenNutrients.add(nutrient.name);
+            const option = document.createElement('option');
+            option.value = nutrient.name;
+            option.textContent = nutrient.name;
+            nutrientFilter.appendChild(option);
+          }
+        });
+      } catch (error) {
+        console.error('영양성분 옵션 로드 오류:', error);
+      }
+    }
+
+    // ==================== 카테고리 관리 ====================
+    // 카테고리 로드 (증상별 영양제 분류)
+    async function loadCategories() {
+      try {
+        const response = await fetch('http://192.168.0.4:8000/api/symptoms');
+        const categories = await response.json();
+
+        const categoriesDiv = document.getElementById('category-list');
+        categoriesDiv.innerHTML = '';
+
+        categories.forEach(symptom => {
+          const categoryDiv = document.createElement('div');
+          categoryDiv.className = 'category';
+          categoryDiv.textContent = symptom.name;
+
+          categoryDiv.onclick = () => {
+            document.querySelectorAll('.category').forEach(el => {
+              el.classList.remove('selected');
+            });
+            categoryDiv.classList.add('selected');
+            loadCategoryProducts(symptom.symptom_id, symptom.name);
+          };
+
+          categoriesDiv.appendChild(categoryDiv);
+        });
+
+      } catch (error) {
+        console.error('카테고리(증상) 로드 오류:', error);
+      }
+    }
+
+    // 카테고리별 제품 로드 (선택된 증상에 해당하는 영양제들)
+    async function loadCategoryProducts(symptomId, symptomName) {
+      const resultsDiv = document.getElementById('category-results');
+      console.log('카테고리 제품 로드 시작:', symptomId, symptomName);
+
+      try {
+        const response = await fetch(`http://192.168.0.4:8000/api/symptoms/${symptomId}/products`);
+        const data = await response.json();
+        console.log('서버에서 받은 데이터:', data);
+
+        const nutrientGroups = {};
+        data.forEach(nutrient => {
+          if (Array.isArray(nutrient.products) && nutrient.products.length > 0) {
+            let nutrientName = nutrient.nutrient_name;
+            if (nutrientName) {
+              nutrientName = nutrientName.replace(/가르니시아/g, '가르시니아');
+            }
+            nutrientGroups[nutrientName] = {
+              products: nutrient.products,
+              benefit: nutrient.benefit
+            };
+          }
+        });
+
+        console.log('처리된 영양성분 그룹:', nutrientGroups);
+
+        window.RESEARCH_BY_NUTRIENT = {};
+        data.forEach(nutrient => {
+          let name = nutrient.nutrient_name?.trim();
+          if (name) {
+            name = name.replace(/가르니시아/g, '가르시니아');
+          }
+          if (name && Array.isArray(nutrient.recommendations) && nutrient.recommendations.length > 0) {
+            window.RESEARCH_BY_NUTRIENT[name] = nutrient.recommendations;
+          }
+        });
+
+        await renderCategoryProductsByNutrient('category-results', nutrientGroups, symptomName);
+
+      } catch (error) {
+        console.error('카테고리 제품 로드 오류:', error);
+        resultsDiv.innerHTML = '<p style="text-align: center; color: #ff6b6b; padding: 20px;">제품 로드 중 오류가 발생했습니다.</p>';
+      }
+    }
+
+    // ==================== 제품 렌더링 ====================
+    // 성분별로 제품을 렌더링 (영양성분 그룹별로 제품 카드 생성)
+    async function renderCategoryProductsByNutrient(targetId, nutrientGroups, categoryTitle) {
+      const target = document.getElementById(targetId);
+      console.log('렌더링 시작:', targetId, nutrientGroups, categoryTitle);
+      
+      if (!nutrientGroups || Object.keys(nutrientGroups).length === 0) {
+        console.log('영양성분 그룹이 없음');
+        target.innerHTML = '<div style="color:#888;text-align:center;padding:24px 0;">해당 카테고리의 제품이 없습니다.</div>';
+        return;
+      }
+
+      let html = '';
+
+      for (const [nutrientName, nutrientData] of Object.entries(nutrientGroups)) {
+        const products = nutrientData.products;
+        const benefit = nutrientData.benefit;
+        console.log('영양성분 처리:', nutrientName, products.length, '개 제품');
+
+        html += `
+          <div class="nutrient-section">
+            <div class="nutrient-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+              <h3 style="color: #181818; margin: 0; font-size: 1.5rem; font-weight: 700;">${nutrientName}</h3>
+              <button class="research-btn" onclick="showResearchPopup('${nutrientName}')" style="background: #ff6b35; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 1rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                <span>🔬</span>
+                연구결과
+              </button>
+            </div>
+            <div class="nutrient-benefit" style="color: #181818 !important; margin-bottom: 20px; font-size: 1rem; line-height: 1.3; max-height: 2.6em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; text-overflow: ellipsis; max-width: calc(100% - 120px); padding-right: 20px;">
+              ${benefit || '효능 정보가 없습니다.'}
+            </div>
+            <div class="product-grid">
+        `;
+
+        products.forEach(product => {
+          console.log('제품 데이터:', product);
+          console.log('제품 이미지 URL:', product.image_url);
+          html += `
+            <div class="product-card" onclick="openProductDetail('${product.product_id}')" style="background: #fff; border-radius: 14px; padding: 20px 12px 16px 12px; box-shadow: 0 2px 8px rgba(53,82,58,0.07); cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 220px; height: 100%; box-sizing: border-box; transition: box-shadow 0.2s;">
+              <span class="favorite-star" data-id="${product.product_id}" style="position: absolute !important; top: 12px !important; right: 12px !important; font-size: 2.4rem !important; cursor: pointer !important; color: #ffd700 !important; transition: color 0.2s !important; z-index: 2 !important; font-weight: bold !important; text-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;" onclick="event.stopPropagation(); handleFavoriteClick(event, '${product.product_id}')">
+                ${favoriteIds.includes(product.product_id) ? '★' : '☆'}
+              </span>
+              <div style="text-align: center; margin-bottom: 16px; width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; background: #ffffff; border-radius: 12px;">
+                <img src="${product.image_url || product.item?.image_url || 'images/vitamin_supplements.jpg'}" alt="${product.product_name}" 
+                     style="width: 100%; height: 100%; object-fit: contain; border-radius: 12px;" 
+                     onerror="this.src='images/vitamin_supplements.jpg'">
+              </div>
+              <div class="product-name" style="font-weight: 900; color: #181818 !important; font-size: 1rem; margin-bottom: 12px; text-align: center; min-height: auto; height: auto; display: block; line-height: 1.4; width: 100%; padding: 8px 4px; overflow: visible; max-height: none;">
+                ${product.product_name}
+              </div>
+              <div class="product-brand" style="color: #888; font-size: 1.13rem; font-weight: 700; margin-top: 18px; margin-bottom: 0; text-align: center; display: block; margin-left: auto; margin-right: auto; width: auto;">
+                ${product.brand || '제조사 정보 없음'}
+              </div>
+            </div>
+          `;
+        });
+
+        html += `
+            </div>
+          </div>
+        `;
+      }
+
+      console.log('생성된 HTML 길이:', html.length);
+      console.log('target 요소:', target);
+      console.log('target.innerHTML 설정 전:', target.innerHTML.length);
+      target.innerHTML = html;
+      console.log('target.innerHTML 설정 후:', target.innerHTML.length);
+      console.log('렌더링 완료');
+    }
+
+    // ==================== 연구결과 팝업 ====================
+    // 연구결과 팝업 표시 (영양성분별 연구 논문 결과)
+    function showResearchPopup(nutrientName) {
+      const recommendations = window.RESEARCH_BY_NUTRIENT[nutrientName];
+      
+      if (!recommendations || recommendations.length === 0) {
+        alert('해당 영양성분의 연구결과가 없습니다.');
+        return;
+      }
+      
+      const contentDiv = document.getElementById('fda-popup-content');
+      
+      // 중복 제거를 위한 Set 사용
+      const uniqueResults = [];
+      const seenContent = new Set();
+      
+      recommendations.forEach((rec, idx) => {
+        
+        // 데이터 구조에 따라 안전하게 접근
+        let title = `논문 ${idx + 1}`;
+        let content = '내용을 불러올 수 없습니다.';
+        
+        if (typeof rec === 'string') {
+          content = rec;
+        } else if (typeof rec === 'object' && rec !== null) {
+          // API에서 오는 데이터 구조: reason, trust_score
+          content = rec.reason || rec.content || rec.description || rec.text || JSON.stringify(rec);
+        }
+        
+        // 중복 체크 (내용 기준)
+        const contentKey = content.trim();
+        if (!seenContent.has(contentKey)) {
+          seenContent.add(contentKey);
+          uniqueResults.push({ 
+            title, 
+            content, 
+            trust_score: rec.trust_score 
+          });
+        }
+      });
+      
+      contentDiv.innerHTML = uniqueResults.map((result, idx) => `
+        <div class="fda-section">
+          <div class="fda-section-title">🔬 ${result.title} ${result.trust_score ? `<span class="trust-score">신뢰도: ${result.trust_score}</span>` : ''}</div>
+          <div class="fda-section-content">${result.content}</div>
+        </div>
+      `).join('');
+      
+      document.getElementById('fda-popup-title').textContent = `${nutrientName} 연구결과`;
+      showFDAPopup();
+    }
+
+    // ==================== 즐겨찾기 관리 ====================
+    // 즐겨찾기 클릭 처리 (제품 즐겨찾기 추가/제거)
+    async function handleFavoriteClick(e, productId) {
+      console.log('즐겨찾기 클릭됨:', productId);
+      e.stopPropagation();
+      
+      // 로그인 상태 확인
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!user || !(user.name || user.username) || !user.email || !user.provider) {
+        alert('즐겨찾기 기능을 사용하려면 로그인이 필요합니다.');
+        window.open('signup.html', '_blank');
+        return;
+      }
+      const email = user.email;
+      const provider = user.provider;
+
+      // 즐겨찾기 토글
+      const isFavorite = favoriteIds.includes(productId);
+      try {
+        if (isFavorite) {
+          // 즐겨찾기 해제
+          await fetch(`http://192.168.0.4:8000/api/favorites`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, provider, product_id: productId })
+          });
+          // 배열에서 제거
+          favoriteIds = favoriteIds.filter(id => id !== productId);
+        } else {
+          // 즐겨찾기 추가
+          await fetch(`http://192.168.0.4:8000/api/favorites`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, provider, product_id: productId })
+          });
+          // 배열에 추가
+          favoriteIds.push(productId);
+        }
+      } catch (error) {
+        console.error('즐겨찾기 토글 오류:', error);
+        alert('서버와 통신 중 오류가 발생했습니다.');
+      }
+      updateFavoriteStars();
+    }
+
+    // 즐겨찾기 별표 UI 업데이트 함수 (별표 아이콘 상태 변경)
+    function updateFavoriteStars() {
+      document.querySelectorAll('.favorite-star').forEach(star => {
+        const productId = star.getAttribute('data-id');
+        if (favoriteIds.includes(productId)) {
+          star.textContent = '★';
+          star.style.color = '#ffd700';
+        } else {
+          star.textContent = '☆';
+          star.style.color = '#ffd700';
+        }
+      });
+    }
+
+    // 서버에서 즐겨찾기 목록 불러오기 (사용자별 즐겨찾기 제품 목록)
+    async function loadFavoritesFromServer() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!user || !user.email || !user.provider) {
+        favoriteIds = [];
+        return;
+      }
+
+      try {
+        const response = await fetch(`http://192.168.0.4:8000/api/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
+        if (response.ok) {
+          const favoritesData = await response.json();
+          favoriteIds = favoritesData.map(item => item.product_id);
+          console.log('서버에서 즐겨찾기 불러옴:', favoritesData);
+          updateFavoriteStars();
+        }
+      } catch (error) {
+        console.error('즐겨찾기 불러오기 오류:', error);
+        favoriteIds = [];
+      }
+    }
+  </script>
 </body>
 </html>   

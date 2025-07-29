@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>마이페이지 - Nutri Logic</title>
+  <link rel="stylesheet" href="css/common.css?v=17">
+  <link rel="stylesheet" href="css/mypage.css">
+</head>
+<body>
+  <div class="header">
+    <div class="header-inner">
+      <div class="logo-section" onclick="goToHome()">
+        <img class="logo-img" src="public/assets/nutrilogic_con.png" alt="Nutri Logic 로고" />
+        <div>
+          <div class="brand-title">Nutri Logic</div>
+          <div class="brand-desc">PREMIUM SUPPLEMENTS</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button onclick="window.location.href='index.html'" class="header-btn">홈으로</button>
+        <button onclick="handleLogout()" class="header-btn">로그아웃</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-container">
+    <h1 class="page-title">마이페이지</h1>
+    
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('profile')">회원 정보</button>
+      <button class="tab" onclick="showTab('favorites')">즐겨찾기</button>
+      <button class="tab" onclick="showTab('edit')">정보 변경</button>
+    </div>
+
+    <div class="tab-content">
+      <!-- 회원 정보 탭 -->
+      <div id="profile-section" class="content-section active">
+        <h2 class="section-title">회원 정보</h2>
+        <div class="user-info-card">
+          <div class="info-row">
+            <span class="info-label">이름:</span>
+            <span class="info-value" id="profile-name"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">이메일:</span>
+            <span class="info-value" id="profile-email"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">로그인 방식:</span>
+            <span class="info-value" id="profile-provider"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">생년월일:</span>
+            <span class="info-value" id="profile-birthdate"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">연령:</span>
+            <span class="info-value" id="profile-age-range"></span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">가입일:</span>
+            <span class="info-value" id="profile-join-date"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 즐겨찾기 탭 -->
+      <div id="favorites-section" class="content-section">
+        <h2 class="section-title">즐겨찾기한 영양제</h2>
+        <div id="favorites-container">
+          <div class="no-data">즐겨찾기한 영양제가 없습니다.</div>
+        </div>
+      </div>
+
+      <!-- 정보 변경 탭 -->
+      <div id="edit-section" class="content-section">
+        <h2 class="section-title">회원 정보 변경</h2>
+        <div id="edit-alert"></div>
+        <form class="edit-form" id="edit-form">
+          <div class="form-group">
+            <label class="form-label">이름</label>
+            <input type="text" class="form-input" id="edit-name" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">이메일</label>
+            <input type="email" class="form-input" id="edit-email" required readonly>
+            <small style="color: #666; font-size: 0.9rem;">소셜 로그인 사용자는 이메일을 변경할 수 없습니다.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">생년월일</label>
+            <div class="birthdate-row">
+              <select id="edit-birthyear" class="form-select" required>
+                <option value="">년도</option>
+              </select>
+              <select id="edit-birthmonth" class="form-select" required>
+                <option value="">월</option>
+              </select>
+              <select id="edit-birthday" class="form-select" required>
+                <option value="">일</option>
+              </select>
+            </div>
+            <small style="color: #666; font-size: 0.9rem;">생년월일을 입력하시면 맞춤형 영양제 추천에 활용됩니다.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label">성별</label>
+            <select id="edit-gender" class="form-select">
+              <option value="">선택하세요</option>
+              <option value="M">남성</option>
+              <option value="F">여성</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <button type="submit" class="btn">정보 변경</button>
+            <button type="button" class="btn btn-secondary" onclick="resetForm()">취소</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      initializeBirthdateDropdowns();
+      loadUserProfile();
+      loadFavorites();
+      if (window.location.hash === '#favorites') {
+        showTab('favorites');
+      }
+    });
+
+    window.addEventListener('pageshow', function(event) {
+      loadFavorites();
+    });
+
+    // 인증 확인 (더 유연하게)
+    function checkAuth() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!user || !user.email) {
+        alert('로그인이 필요합니다.');
+        window.location.href = 'signup.html';
+        return false;
+      }
+      return true;
+    }
+
+    // 탭 전환
+    function showTab(tabName) {
+      // 모든 탭 비활성화
+      document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.content-section').forEach(section => section.classList.remove('active'));
+      
+      // 선택된 탭 활성화
+      document.querySelector(`[onclick="showTab('${tabName}')"]`).classList.add('active');
+      document.getElementById(`${tabName}-section`).classList.add('active');
+    }
+
+    // 사용자 프로필 로드 (서버에서 최신 정보 받아오기)
+    async function loadUserProfile() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      let provider = user?.provider;
+      try {
+        const response = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(user.email)}/${encodeURIComponent(provider || 'kakao')}`);
+        
+        if (response.ok) {
+          const userData = await response.json();
+          // provider가 없으면 기존 user.provider를 복사
+          if (!userData.provider && provider) userData.provider = provider;
+          console.log('서버에서 받아온 사용자 정보:', userData);
+          
+          // localStorage 업데이트
+          localStorage.setItem('user', JSON.stringify(userData));
+          
+          // 화면에 표시
+          document.getElementById('profile-name').textContent = userData.username || userData.name || user.name || '미입력';
+          document.getElementById('profile-email').textContent = userData.email;
+          document.getElementById('profile-provider').textContent = getProviderName(userData.provider);
+          document.getElementById('profile-birthdate').textContent = formatBirthdate(userData.birthdate);
+          document.getElementById('profile-age-range').textContent = userData.age ? `${userData.age}세` : '미입력';
+          document.getElementById('profile-join-date').textContent = userData.created_at ? new Date(userData.created_at).toLocaleDateString('ko-KR') : new Date().toLocaleDateString('ko-KR');
+          
+          // 편집 폼에도 설정
+          document.getElementById('edit-name').value = userData.username || userData.name || user.name || '';
+          document.getElementById('edit-email').value = userData.email;
+          
+          // 생년월일 설정
+          if (userData.birthdate) {
+            const dateParts = userData.birthdate.split('-');
+            if (dateParts.length === 3) {
+              document.getElementById('edit-birthyear').value = dateParts[0];
+              document.getElementById('edit-birthmonth').value = dateParts[1];
+              document.getElementById('edit-birthday').value = dateParts[2];
+            }
+          }
+          
+          // 성별 설정
+          if (userData.gender) {
+            document.getElementById('edit-gender').value = userData.gender;
+          }
+        } else {
+          console.error('사용자 정보 조회 실패:', response.status);
+          // 서버에서 정보를 받아올 수 없으면 localStorage 값 사용
+          loadUserProfileFromLocalStorage();
+        }
+      } catch (error) {
+        console.error('사용자 정보 조회 오류:', error);
+        // 오류 발생 시 localStorage 값 사용
+        loadUserProfileFromLocalStorage();
+      }
+    }
+
+    // localStorage에서 사용자 정보 로드 (fallback)
+    function loadUserProfileFromLocalStorage() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (user) {
+        // provider가 없으면 기존 user.provider를 복사
+        if (!user.provider && window.__lastProvider) user.provider = window.__lastProvider;
+        document.getElementById('profile-name').textContent = user.name;
+        document.getElementById('profile-email').textContent = user.email;
+        document.getElementById('profile-provider').textContent = getProviderName(user.provider);
+        document.getElementById('profile-birthdate').textContent = formatBirthdate(user.birthdate);
+        document.getElementById('profile-age-range').textContent = user.age ? `${user.age}세` : '미입력';
+        document.getElementById('profile-join-date').textContent = new Date().toLocaleDateString('ko-KR');
+        
+        // 편집 폼에도 설정
+        document.getElementById('edit-name').value = user.name;
+        document.getElementById('edit-email').value = user.email;
+        
+        // 생년월일 설정
+        if (user.birthdate) {
+          const dateParts = user.birthdate.split('-');
+          if (dateParts.length === 3) {
+            document.getElementById('edit-birthyear').value = dateParts[0];
+            document.getElementById('edit-birthmonth').value = dateParts[1];
+            document.getElementById('edit-birthday').value = dateParts[2];
+          }
+        }
+        
+        // 성별 설정
+        if (user.gender) {
+          document.getElementById('edit-gender').value = user.gender;
+        }
+      }
+    }
+
+    // 생년월일 포맷팅
+    function formatBirthdate(birthdate) {
+      console.log('포맷팅할 생년월일:', birthdate);
+      
+      if (!birthdate) return '미입력';
+      
+      // Date 객체 문자열 형태인 경우 (예: "Tue, 22 Sep 1998 00:00:00 GMT")
+      if (typeof birthdate === 'string' && birthdate.includes('GMT')) {
+        try {
+          const date = new Date(birthdate);
+          if (!isNaN(date.getTime())) {
+            const year = date.getFullYear();
+            const month = date.getMonth() + 1; // getMonth()는 0부터 시작
+            const day = date.getDate();
+            return `${year}년 ${month}월 ${day}일`;
+          }
+        } catch (error) {
+          console.log('Date 객체 파싱 오류:', error);
+        }
+      }
+      
+      // 카카오의 경우 "MMDD" 형식으로 오므로 변환
+      if (birthdate.length === 4 && /^\d{4}$/.test(birthdate)) {
+        const month = birthdate.substring(0, 2);
+        const day = birthdate.substring(2, 4);
+        return `${month}월 ${day}일`;
+      }
+      
+      // "MM-DD" 형식인 경우 (연도가 없는 경우)
+      if (birthdate.length === 5 && /^\d{2}-\d{2}$/.test(birthdate)) {
+        const [month, day] = birthdate.split('-');
+        return `${month}월 ${day}일`;
+      }
+      
+      // ISO 날짜 형식인 경우 (YYYY-MM-DD)
+      if (birthdate.includes('-') && birthdate.length === 10) {
+        try {
+          const dateParts = birthdate.split('-');
+          const year = dateParts[0];
+          const month = parseInt(dateParts[1]);
+          const day = parseInt(dateParts[2]);
+          
+          if (isNaN(month) || isNaN(day) || month < 1 || month > 12 || day < 1 || day > 31) {
+            console.log('유효하지 않은 날짜:', birthdate);
+            return '미입력';
+          }
+          
+          return `${year}년 ${month}월 ${day}일`;
+        } catch (error) {
+          console.log('날짜 파싱 오류:', error);
+          return '미입력';
+        }
+      }
+      
+      // 다른 형식의 경우 그대로 반환
+      console.log('알 수 없는 형식:', birthdate);
+      return birthdate;
+    }
+
+    // 연령대 포맷팅
+    function formatAgeRange(ageRange, birthdate) {
+      console.log('연령대 계산:', { ageRange, birthdate });
+      
+      if (ageRange) {
+        return ageRange;
+      }
+      
+      // "MM-DD" 형식인 경우 연도가 없으므로 연령대 계산 불가
+      if (birthdate && birthdate.length === 5 && /^\d{2}-\d{2}$/.test(birthdate)) {
+        return '연도 정보 없음';
+      }
+      
+      if (birthdate && birthdate.includes('-') && birthdate.length === 10) {
+        try {
+          const birthYear = parseInt(birthdate.split('-')[0]);
+          if (isNaN(birthYear) || birthYear < 1900 || birthYear > new Date().getFullYear()) {
+            console.log('유효하지 않은 출생연도:', birthYear);
+            return '미입력';
+          }
+          
+          const currentYear = new Date().getFullYear();
+          const age = currentYear - birthYear;
+          
+          if (age < 0 || age > 120) {
+            console.log('유효하지 않은 나이:', age);
+            return '미입력';
+          }
+          
+          if (age < 20) return '10대';
+          else if (age < 30) return '20대';
+          else if (age < 40) return '30대';
+          else if (age < 50) return '40대';
+          else if (age < 60) return '50대';
+          else if (age < 70) return '60대';
+          else return '70대 이상';
+        } catch (error) {
+          console.log('연령대 계산 오류:', error);
+          return '미입력';
+        }
+      }
+      
+      return '미입력';
+    }
+
+    // 로그아웃 처리
+    function handleLogout() {
+      if (!confirm('로그아웃하시겠습니까?')) {
+        return;
+      }
+      
+      console.log('마이페이지에서 로그아웃 시작');
+      
+      try {
+        // localStorage에서 사용자 정보 삭제
+        console.log('localStorage에서 user 삭제 시도');
+        localStorage.removeItem('user');
+        console.log('localStorage user 삭제 완료');
+        
+        // 로그아웃 완료 메시지
+        alert('로그아웃이 완료되었습니다.');
+        console.log('로그아웃 완료');
+        
+        // 메인 페이지로 이동
+        window.location.href = 'index.html';
+        
+      } catch (error) {
+        console.error('로그아웃 중 오류 발생:', error);
+        alert('로그아웃 중 오류가 발생했습니다: ' + error.message);
+      }
+    }
+
+    // 생년월일 드롭다운 초기화
+    function initializeBirthdateDropdowns() {
+      const yearSelect = document.getElementById('edit-birthyear');
+      const monthSelect = document.getElementById('edit-birthmonth');
+      const daySelect = document.getElementById('edit-birthday');
+
+      // 년도 옵션 (1900년 ~ 현재년도)
+      const currentYear = new Date().getFullYear();
+      for (let year = currentYear; year >= 1900; year--) {
+        const option = document.createElement('option');
+        option.value = year;
+        option.textContent = year + '년';
+        yearSelect.appendChild(option);
+      }
+
+      // 월 옵션 (1~12월)
+      for (let month = 1; month <= 12; month++) {
+        const option = document.createElement('option');
+        option.value = month.toString().padStart(2, '0');
+        option.textContent = month + '월';
+        monthSelect.appendChild(option);
+      }
+
+      // 일 옵션 (1~31일)
+      for (let day = 1; day <= 31; day++) {
+        const option = document.createElement('option');
+        option.value = day.toString().padStart(2, '0');
+        option.textContent = day + '일';
+        daySelect.appendChild(option);
+      }
+    }
+
+    // 제공자 이름 변환
+    function getProviderName(provider) {
+      const providerNames = {
+        'google': '구글',
+        'kakao': '카카오',
+        'naver': '네이버'
+      };
+      return providerNames[provider] || provider;
+    }
+
+    // 즐겨찾기 로드
+    async function loadFavorites() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      const container = document.getElementById('favorites-container');
+      if (!user || !user.email) {
+        container.innerHTML = '<div class="no-data">로그인이 필요합니다.</div>';
+        return;
+      }
+      try {
+        const res = await fetch(`http://192.168.0.4:8000/api/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
+        if (!res.ok) throw new Error('서버 오류');
+        const favorites = await res.json();
+        if (!favorites || favorites.length === 0) {
+          container.innerHTML = '<div class="no-data">즐겨찾기한 영양제가 없습니다.</div>';
+          return;
+        }
+        const favoritesHtml = favorites.map(item => `
+          <div class="favorite-item">
+            <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" class="favorite-image" onerror="this.src='images/vitamin_supplements.jpg'">
+            <div class="favorite-content">
+              <div class="favorite-title">${item.product_name}</div>
+              <div class="favorite-desc">
+                <strong>제조사:</strong> ${item.brand || '정보 없음'}<br>
+                <strong>주요 영양소:</strong> ${item.nutrient_name || '정보 없음'}<br>
+                <strong>추가일:</strong> ${item.created_at ? new Date(item.created_at).toLocaleDateString('ko-KR') : '정보 없음'}
+              </div>
+              <div class="favorite-actions">
+                <button class="btn btn-small" onclick="viewProduct('${item.product_id}')">상세보기</button>
+                <button class="btn btn-small btn-danger" onclick="removeFavorite('${item.product_id}')">삭제</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        container.innerHTML = favoritesHtml;
+      } catch (e) {
+        container.innerHTML = '<div class="no-data">서버와 통신 중 오류가 발생했습니다.</div>';
+      }
+    }
+
+    // 즐겨찾기 삭제
+    async function removeFavorite(productId) {
+      if (!confirm('즐겨찾기에서 삭제하시겠습니까?')) return;
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      if (!user || !user.email) return;
+      try {
+        await fetch('http://192.168.0.4:8000/api/favorites', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: user.email, provider: user.provider, product_id: productId })
+        });
+        loadFavorites();
+      } catch (e) {
+        alert('서버와 통신 중 오류가 발생했습니다.');
+      }
+    }
+
+    // 상품 상세보기
+    function viewProduct(productId) {
+      // 상품 상세 페이지로 이동 (같은 탭, 출발 위치 표시)
+      window.location.href = `product_detail.html?productId=${productId}&from=mypage-favorites`;
+    }
+
+    // 폼 리셋
+    function resetForm() {
+      loadUserProfile();
+      document.getElementById('edit-alert').innerHTML = '';
+    }
+
+    // 정보 변경 폼 제출
+    document.getElementById('edit-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const newName = document.getElementById('edit-name').value.trim();
+      const birthyear = document.getElementById('edit-birthyear').value;
+      const birthmonth = document.getElementById('edit-birthmonth').value;
+      const birthday = document.getElementById('edit-birthday').value;
+      const gender = document.getElementById('edit-gender').value;
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      
+      if (!newName) {
+        showAlert('이름을 입력해주세요.', 'error');
+        return;
+      }
+
+      // 생년월일 조합
+      let newBirthdate = null;
+      if (birthyear && birthmonth && birthday) {
+        newBirthdate = `${birthyear}-${birthmonth}-${birthday}`;
+      }
+
+      // 나이 계산
+      let age = null;
+      if (birthyear) {
+        const currentYear = new Date().getFullYear();
+        age = currentYear - parseInt(birthyear);
+      }
+
+      // 사용자 정보 업데이트
+      user.name = newName;
+      user.birthdate = newBirthdate;
+      user.birthyear = birthyear || null;
+      user.age = age;
+      user.gender = gender || null;
+      localStorage.setItem('user', JSON.stringify(user));
+      
+      // 서버에 사용자 정보 업데이트
+      try {
+        await fetch(`http://192.168.0.4:8000/api/users`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            email: user.email,
+            provider: user.provider,  // Provider 정보 추가
+            birthyear: birthyear || null,
+            birthdate: newBirthdate,
+            age: age,
+            gender: gender || null
+          })
+        });
+      } catch (error) {
+        console.error('서버 업데이트 오류:', error);
+      }
+      
+      // 프로필 다시 로드
+      loadUserProfile();
+      
+      // 성공 메시지
+      showAlert('회원 정보가 성공적으로 변경되었습니다.', 'success');
+      
+      // 메인 페이지 상태 업데이트 (같은 창이므로 필요)
+      if (window.opener) {
+        // 새 창에서 열린 경우
+        window.opener.checkLoginStatus();
+      } else {
+        // 같은 창에서 이동한 경우
+        // 페이지 새로고침 없이 상태 업데이트
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+      }
+    });
+
+    // 알림 표시
+    function showAlert(message, type) {
+      const alertDiv = document.getElementById('edit-alert');
+      alertDiv.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+      
+      // 3초 후 자동 제거
+      setTimeout(() => {
+        alertDiv.innerHTML = '';
+      }, 3000);
+    }
+
+    // 홈으로 이동
+    function goToHome() {
+      window.location.href = 'index.html';
+    }
+  </script>
+</body>
+</html> 

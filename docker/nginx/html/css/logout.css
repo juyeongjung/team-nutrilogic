@@ -1,0 +1,110 @@
+/* ===== 로그아웃 페이지 전용 스타일 ===== */
+
+/* 로그아웃 컨테이너 */
+.logout-container {
+  max-width: 400px;
+  margin: 100px auto;
+  text-align: center;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(53,82,58,0.07);
+  padding: 40px 30px;
+}
+
+.logout-title {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #35523a;
+  margin-bottom: 30px;
+}
+
+/* 사용자 정보 */
+.user-info {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 30px;
+  text-align: left;
+}
+
+.user-info h3 {
+  color: #35523a;
+  font-size: 1.2rem;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.user-detail {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.user-detail:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.user-detail strong {
+  color: #35523a;
+  font-weight: 600;
+}
+
+/* 사용자 없음 */
+.no-user {
+  color: #666;
+  font-size: 1.1rem;
+  margin-bottom: 30px;
+}
+
+/* 버튼 그룹 */
+.btn-group {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.btn {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.btn-cancel {
+  background: #e6f3ee;
+  color: #35523a;
+  border: 1px solid #35523a;
+}
+
+.btn-cancel:hover {
+  background: #d1e8e0;
+}
+
+.btn-logout {
+  background: #dc3545;
+  color: #fff;
+}
+
+.btn-logout:hover {
+  background: #c82333;
+}
+
+/* 반응형 */
+@media (max-width: 768px) {
+  .logout-container {
+    margin: 50px auto;
+    padding: 30px 20px;
+  }
+  
+  .btn-group {
+    flex-direction: column;
+  }
+} 

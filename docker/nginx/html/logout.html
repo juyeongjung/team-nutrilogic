@@ -1,0 +1,180 @@
+// 삭제해도 될 것 같긴한데 나중에 쓸지도 모르니 남겨둠
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>로그아웃</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/logout.css">
+</head>
+<body>
+  <!-- 로그아웃 페이지 메인 컨테이너 -->
+  <div class="logout-container">
+    <div class="logout-title">로그아웃</div>
+    
+    <!-- 로그인된 사용자 정보 표시 섹션 -->
+    <div id="user-info-section" style="display: none;">
+      <div class="user-info">
+        <h3>현재 로그인 정보</h3>
+        <div class="user-detail">
+          <strong>이름:</strong> <span id="user-name"></span>
+        </div>
+        <div class="user-detail">
+          <strong>이메일:</strong> <span id="user-email"></span>
+        </div>
+        <div class="user-detail">
+          <strong>로그인 방식:</strong> <span id="user-provider"></span>
+        </div>
+      </div>
+      
+      <!-- 로그아웃 액션 버튼 그룹 -->
+      <div class="btn-group">
+        <button class="btn btn-cancel" onclick="goToHome()">취소</button>
+        <button class="btn btn-logout" onclick="logout()">로그아웃</button>
+      </div>
+    </div>
+    
+    <!-- 로그인되지 않은 사용자를 위한 안내 섹션 -->
+    <div id="no-user-section">
+      <div class="no-user">
+        로그인된 사용자가 없습니다.
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-cancel" onclick="goToHome()">홈으로 이동</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 페이지 초기화 ====================
+    // 페이지 로드 시 로그인 상태 확인
+    document.addEventListener('DOMContentLoaded', function() {
+      checkLoginStatus();
+    });
+
+    // ==================== 로그인 상태 확인 ====================
+    // localStorage에서 사용자 정보를 확인하고 UI를 적절히 표시
+    function checkLoginStatus() {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      
+      if (user && (user.name || user.username) && user.email) {
+        // 로그인된 사용자가 있음 - 사용자 정보 표시
+        document.getElementById('user-info-section').style.display = 'block';
+        document.getElementById('no-user-section').style.display = 'none';
+        
+        // 사용자 정보를 UI에 표시
+        document.getElementById('user-name').textContent = user.name || user.username;
+        document.getElementById('user-email').textContent = user.email;
+        document.getElementById('user-provider').textContent = getProviderName(user.provider);
+      } else {
+        // 로그인된 사용자가 없음 - 안내 메시지 표시
+        document.getElementById('user-info-section').style.display = 'none';
+        document.getElementById('no-user-section').style.display = 'block';
+      }
+    }
+
+    // ==================== 소셜 로그인 제공자 이름 변환 ====================
+    // 영문 제공자 코드를 한글 이름으로 변환
+    function getProviderName(provider) {
+      const providerNames = {
+        'google': '구글',
+        'kakao': '카카오',
+        'naver': '네이버'
+      };
+      return providerNames[provider] || provider;
+    }
+
+    // ==================== 로그아웃 처리 ====================
+    // 소셜 로그인별 로그아웃 처리 및 사용자 데이터 정리
+    function logout() {
+      console.log('로그아웃 시작');
+      
+      try {
+      // 소셜 로그인별 로그아웃 처리
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+        console.log('현재 사용자 정보:', user);
+      
+      if (user && user.provider) {
+          console.log('Provider:', user.provider);
+        switch(user.provider) {
+          case 'google':
+            // 구글 로그아웃 (Google One Tap이므로 별도 처리 불필요)
+              console.log('구글 로그아웃 처리');
+            break;
+          case 'kakao':
+            // 카카오 로그아웃 - 카카오 SDK를 통한 로그아웃 처리
+              console.log('카카오 로그아웃 시도');
+            if (window.Kakao && window.Kakao.Auth) {
+              window.Kakao.Auth.logout();
+                console.log('카카오 로그아웃 완료');
+              } else {
+                console.log('카카오 SDK가 로드되지 않음');
+            }
+            break;
+          case 'naver':
+            // 네이버 로그아웃 (별도 처리 불필요)
+              console.log('네이버 로그아웃 처리');
+            break;
+        }
+      }
+      
+      // localStorage에서 사용자 정보 삭제
+        console.log('localStorage에서 user 삭제 시도');
+      localStorage.removeItem('user');
+        console.log('localStorage user 삭제 완료');
+        
+        // 로그아웃 완료 메시지
+        alert('로그아웃이 완료되었습니다.');
+        console.log('로그아웃 완료, 홈으로 이동');
+        
+        // 홈 페이지로 이동 (새로고침으로 localStorage 상태 완전 초기화)
+        window.location.replace('index.html');
+        
+        // 서버에 로그아웃 요청 (페이지 이동 후 백그라운드에서 처리)
+        if (user) {
+          setTimeout(() => {
+      fetch('http://192.168.0.4:8000/api/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+                email: user.email,
+                provider: user.provider 
+        })
+            }).then(response => {
+              console.log('서버 로그아웃 응답:', response.status);
+      }).catch(err => {
+        console.log('로그아웃 서버 요청 실패:', err);
+      });
+          }, 100);
+        }
+        
+      } catch (error) {
+        console.error('로그아웃 중 오류 발생:', error);
+        alert('로그아웃 중 오류가 발생했습니다: ' + error.message);
+      }
+    }
+
+    // ==================== 페이지 이동 함수들 ====================
+    // 회원가입 페이지로 이동 (현재 사용되지 않음)
+    function goToSignup() {
+      window.location.href = 'signup.html';
+    }
+
+    // 홈 페이지로 이동
+    function goToHome() {
+      window.location.href = 'index.html';
+    }
+  </script>
+  
+  <!-- 카카오 SDK 로드 (카카오 로그아웃을 위해) -->
+  <script src="https://developers.kakao.com/sdk/js/kakao.js"></script>
+  <script>
+    // ==================== 카카오 SDK 초기화 ====================
+    // 카카오 로그아웃 기능을 위해 SDK 초기화
+    if (window.Kakao && !window.Kakao.isInitialized()) {
+      window.Kakao.init('335b42c3cb15406d3ea2bf5017e77eb9');
+    }
+  </script>
+</body>
+</html> 

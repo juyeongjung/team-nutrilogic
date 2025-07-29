@@ -1,0 +1,301 @@
+/* ===== style 태그에서 옮긴 공통 스타일 ===== */
+:root {
+  --main-black: #181818;
+  --main-white: #fff;
+  --main-gray: #f5f5f7;
+  --main-gold: #e6b85c;
+  --main-green: #7bb661;
+  --main-beige: #fcfaf6;
+}
+body {
+  background: var(--main-white) !important;
+  color: var(--main-black) !important;
+  font-family: 'Noto Sans KR', 'Segoe UI', Arial, sans-serif !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.header {
+  background: var(--main-beige) !important;
+  border-bottom: 1.5px solid #eaeaea !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.03) !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10 !important;
+}
+.header-inner {
+  max-width: 1280px !important;
+  margin: 0 auto !important;
+  padding: 28px 36px 18px 36px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+}
+.logo-section {
+  display: flex !important;
+  align-items: flex-end !important;
+  gap: 18px !important;
+  cursor: pointer !important;
+}
+.logo-img {
+  width: 80px !important;
+  height: 80px !important;
+  object-fit: contain !important;
+  border-radius: 14px !important;
+  background: #f5f5f7 !important;
+  border: 2px solid var(--main-gold) !important;
+}
+.brand-title {
+  font-size: 2.3rem !important;
+  font-weight: 900 !important;
+  color: var(--main-black) !important;
+  letter-spacing: -0.5px !important;
+}
+.brand-desc {
+  font-size: 1.08rem !important;
+  color: #7bb661 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.13em !important;
+  margin-top: 2px !important;
+}
+.auth-section {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+.auth-btn {
+  padding: 10px 20px !important;
+  border-radius: 8px !important;
+  font-weight: 700 !important;
+  font-size: 0.95rem !important;
+  cursor: pointer !important;
+  transition: all 0.2s !important;
+  border: none !important;
+  letter-spacing: 0.05em !important;
+}
+.login-btn {
+  background: var(--main-black) !important;
+  color: var(--main-white) !important;
+}
+.login-btn:hover {
+  background: var(--main-gold) !important;
+  color: var(--main-black) !important;
+}
+.mypage-btn {
+  background: var(--main-gold) !important;
+  color: var(--main-black) !important;
+}
+.mypage-btn:hover {
+  background: var(--main-black) !important;
+  color: var(--main-white) !important;
+}
+.logout-btn {
+  background: #7bb661 !important;
+  color: var(--main-white) !important;
+}
+.logout-btn:hover {
+  background: var(--main-black) !important;
+  color: var(--main-white) !important;
+}
+
+/* ===== 기존 공통 스타일 ===== */
+/* 기본 리셋 */
+* {
+  box-sizing: border-box;
+}
+
+/* 공통 버튼 스타일 */
+.btn {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.btn-primary {
+  background: #35523a;
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: #23381e;
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  background: #e6f3ee;
+  color: #35523a;
+  border: 1px solid #35523a;
+}
+
+.btn-secondary:hover {
+  background: #d1e8e0;
+}
+
+.btn-danger {
+  background: #dc3545;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #c82333;
+}
+
+/* 공통 폼 스타일 */
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: #333;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #e0e0d0;
+  border-radius: 8px;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: #35523a;
+}
+
+/* 공통 섹션 제목 */
+.section-title {
+  color: #35523a;
+  font-size: 1.2rem;
+  font-weight: bold;
+  margin-bottom: 18px;
+  margin-top: 0;
+}
+
+/* 공통 컨테이너 */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* 공통 탭 스타일 */
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 32px;
+}
+
+.tab {
+  flex: 1;
+  padding: 12px 0;
+  border-radius: 8px;
+  background: #e6f3ee;
+  color: #35523a;
+  font-weight: bold;
+  text-align: center;
+  font-size: 1.1rem;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.tab.active {
+  background: #35523a;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(53,82,58,0.08);
+}
+
+/* 뒤로가기 버튼 */
+.back-button {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  background: #35523a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(53,82,58,0.15);
+  transition: all 0.2s;
+  z-index: 100;
+}
+
+.back-button:hover {
+  background: #23381e;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(53,82,58,0.2);
+}
+
+.back-button:active {
+  transform: translateY(0);
+}
+
+/* 유틸리티 클래스 */
+.text-center {
+  text-align: center;
+}
+
+.mb-20 {
+  margin-bottom: 20px;
+}
+
+.mt-20 {
+  margin-top: 20px;
+}
+
+.hidden {
+  display: none;
+}
+
+.visible {
+  display: block;
+}
+
+/* 공통 헤더 버튼 스타일 */
+.header-btn {
+  background: #35523a;
+  color: #fff;
+  border: 1.5px solid #35523a;
+  border-radius: 7px;
+  padding: 8px 20px;
+  font-size: 1.1rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(53,82,58,0.06);
+  transition: background 0.2s;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.header-btn:hover {
+  background: #23381e;
+}
+
+.header-btn.secondary {
+  background: #fff;
+  color: #35523a;
+  border: 1.5px solid #35523a;
+}
+
+.header-btn.secondary:hover {
+  background: #e6f3ee;
+}

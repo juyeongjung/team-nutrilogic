@@ -4,44 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>회원 가입 / 로그인</title>
-  <style>
-    body { background: #f8fafc; font-family: 'Segoe UI', 'Apple SD Gothic Neo', Arial, sans-serif; margin: 0; }
-    .signup-container {
-      max-width: 380px; margin: 60px auto; background: #fff; border-radius: 16px;
-      box-shadow: 0 4px 24px rgba(53,82,58,0.07); padding: 36px 28px 28px 28px;
-    }
-    .signup-title { font-size: 1.5rem; font-weight: bold; color: #35523a; margin-bottom: 18px; text-align: center; }
-    .signup-form { display: flex; flex-direction: column; gap: 14px; }
-    .signup-form input {
-      padding: 12px 14px; border-radius: 8px; border: 1px solid #e0e0d0;
-      font-size: 1rem; outline: none; box-sizing: border-box;
-    }
-    .signup-form input:focus { border-color: #35523a; }
-    .signup-btn {
-      background: #35523a; color: #fff; border: none; border-radius: 8px;
-      padding: 12px 0; font-size: 1.1rem; font-weight: bold; cursor: pointer;
-      margin-top: 6px; transition: background 0.2s;
-    }
-    .signup-btn:hover { background: #23381e; }
-    .divider { text-align: center; color: #bbb; margin: 18px 0 10px 0; font-size: 0.97em; position: relative; }
-    .divider:before, .divider:after {
-      content: ''; display: inline-block; width: 30%; height: 1px; background: #e0e0d0; vertical-align: middle; margin: 0 8px; }
-    .social-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-    .social-btn {
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 8px; border: none; font-size: 1.05rem; font-weight: 500;
-      padding: 11px 0; cursor: pointer; transition: box-shadow 0.2s;
-      box-shadow: 0 1px 4px rgba(53,82,58,0.06);
-    }
-    .social-google { background: #fff; color: #222; border: 1px solid #e0e0d0; }
-    .social-kakao { background: #fee500; color: #3c1e1e; border: 1px solid #e0e0d0; }
-    .social-naver { background: #03c75a; color: #fff; border: 1px solid #03c75a; }
-    .social-btn img { width: 22px; height: 22px; margin-right: 10px; }
-    .login-link { text-align: center; margin-top: 18px; font-size: 0.98em; color: #35523a; }
-    .login-link a { color: #1976d2; text-decoration: underline; }
-  </style>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/signup.css">
 </head>
 <body>
+  <!-- 뒤로가기 버튼 -->
+  <button class="back-button" onclick="goBack()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M19 12H5M12 19l-7-7 7-7"/>
+    </svg>
+    뒤로가기
+  </button>
+
   <div class="signup-container">
     <div class="signup-title">회원 가입 / 로그인</div>
     <!-- 소셜 로그인만 운영 -->
@@ -51,30 +25,111 @@
       <button class="social-btn social-kakao"><img src="https://cdn.jsdelivr.net/gh/simple-icons/simple-icons/icons/kakaotalk.svg" alt="카카오" />카카오 계정으로 시작</button>
       <button class="social-btn social-naver"><img src="https://cdn.jsdelivr.net/gh/simple-icons/simple-icons/icons/naver.svg" alt="네이버" />네이버 계정으로 시작</button>
     </div>
-    <!-- 기존 이메일/비밀번호 로그인/회원가입 폼 및 링크 제거 -->
+  </div>
+
+  <!-- 추가 정보 입력 모달 -->
+  <div id="user-info-modal" style="display:none; position:fixed; left:0; top:0; width:100vw; height:100vh; background:rgba(0,0,0,0.35); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:12px; max-width:350px; margin:auto; padding:32px 24px; box-shadow:0 4px 24px rgba(53,82,58,0.13); position:relative;">
+      <h2 style="margin-top:0; color:#35523a; font-size:1.2rem;">추가 정보 입력</h2>
+      <form id="user-info-form">
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.97em; color:#333;">이메일</label>
+          <input type="text" id="modal-email" name="email" readonly style="width:100%; background:#f5f5f5;" />
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.97em; color:#333;">이름 <span style="color:#e55;">*</span></label>
+          <input type="text" id="modal-name" name="name" required style="width:100%;" />
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.97em; color:#333;">성별 <span style="color:#e55;">*</span></label>
+          <select id="modal-gender" name="gender" required style="width:100%;">
+            <option value="">선택</option>
+            <option value="M">남성</option>
+            <option value="F">여성</option>
+            <option value="U">기타/선택안함</option>
+          </select>
+        </div>
+        <div style="margin-bottom:18px;">
+          <label style="font-size:0.97em; color:#333;">생년월일 <span style="color:#e55;">*</span></label>
+          <input type="date" id="modal-birthdate" name="birthdate" required style="width:100%;" />
+        </div>
+        <button type="submit" class="signup-btn" style="width:100%;">저장</button>
+      </form>
+    </div>
   </div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://developers.kakao.com/sdk/js/kakao.js"></script>
   <script type="text/javascript">
+    // 뒤로가기 함수
+    function goBack() {
+      // 이전 페이지가 있으면 뒤로가기, 없으면 메인 페이지로
+      if (document.referrer && document.referrer.includes('192.168.0.4')) {
+        window.history.back();
+      } else {
+        window.location.href = 'index.html';
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
       let googleInitialized = false;
+      
       function initGoogle() {
         if (!googleInitialized && window.google && window.google.accounts && window.google.accounts.id) {
           window.google.accounts.id.initialize({
             client_id: '806774954055-n0ljh37ca4ravke0759unu0jurb5j7b2.apps.googleusercontent.com',
-            callback: (response) => {
+            auto_select: false,
+            callback: async (response) => {
               const base64Url = response.credential.split('.')[1];
               const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
               const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
                 return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
               }).join(''));
               const user = JSON.parse(jsonPayload);
-              alert('구글 로그인 성공!\n이름: ' + user.name + '\n이메일: ' + user.email);
+              
+              // 1. localStorage에 저장
+              const userData = { 
+                name: user.name, 
+                email: user.email, 
+                provider: 'google',
+                birthdate: user.birthdate || null
+              };
+              localStorage.setItem('user', JSON.stringify(userData));
+              
+              // 서버에 사용자 정보 저장
+              try {
+                const response = await fetch('http://192.168.0.4:8000/api/users', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(userData)
+                });
+                
+                const result = await response.json();
+                
+                // 서버에서 사용자 데이터와 즐겨찾기 불러오기
+                await loadUserDataFromServer(user.email);
+              } catch (error) {
+                console.error('서버 저장 오류:', error);
+              }
+
+              // 부족한 정보가 있는지 확인
+              const missingInfo = [];
+              if (!user.birthyear) missingInfo.push('출생연도');
+              if (!user.birthdate) missingInfo.push('생일');
+              if (!user.gender) missingInfo.push('성별');
+              
+              if (missingInfo.length > 0) {
+                  alert('구글 로그인 성공!\n추가 정보 입력이 필요합니다.');
+                  window.location.href = 'profile_complete.html';
+              } else {
+                  alert('구글 로그인 성공!\n이름: ' + user.name + '\n이메일: ' + user.email);
+                  window.location.href = 'index.html';
+              }
             }
           });
           googleInitialized = true;
         }
       }
+      
       function waitForGoogleScript(cb) {
         if (window.google && window.google.accounts && window.google.accounts.id) {
           cb();
@@ -82,80 +137,325 @@
           setTimeout(function() { waitForGoogleScript(cb); }, 100);
         }
       }
+      
+      // 구글 스크립트 로드 완료 후 초기화
+      waitForGoogleScript(function() {
+        initGoogle();
+      });
+      
       document.querySelector('.social-google').onclick = function(e) {
         e.preventDefault();
-        waitForGoogleScript(function() {
-          initGoogle();
+        // Google JavaScript SDK 방식으로 변경하여 같은 탭에서 처리
+        if (window.google && window.google.accounts && window.google.accounts.id) {
           window.google.accounts.id.prompt();
-        });
+        } else {
+          // SDK가 로드되지 않은 경우 대체 방법
+          alert('구글 로그인을 준비 중입니다. 잠시 후 다시 시도해주세요.');
+        }
       };
       // 카카오 OAuth 연동 (실제 연동만 남김)
       if (!window.Kakao.isInitialized()) {
-        window.Kakao.init('여기에_본인_카카오_JavaScript_KEY_입력');
+        window.Kakao.init('335b42c3cb15406d3ea2bf5017e77eb9');
       }
       document.querySelector('.social-kakao').onclick = function(e) {
         e.preventDefault();
+        
+        // 버튼 비활성화 (중복 클릭 방지)
+        const kakaoBtn = e.target;
+        kakaoBtn.disabled = true;
+        kakaoBtn.textContent = '로그인 중...';
+        
+        // JavaScript SDK 방식으로 변경하여 CORS 문제 해결
+        if (!window.Kakao.isInitialized()) {
+          window.Kakao.init('335b42c3cb15406d3ea2bf5017e77eb9');
+        }
+        
+                // 1초 딜레이 후 로그인 시도
+        setTimeout(() => {
         window.Kakao.Auth.login({
           scope: 'profile_nickname,account_email',
+          throughTalk: false, // 웹 전용으로 설정
           success: function(authObj) {
+            console.log('카카오 로그인 성공:', authObj);
+            
+            // 사용자 정보 요청
             window.Kakao.API.request({
               url: '/v2/user/me',
-              success: function(res) {
-                const kakao_account = res.kakao_account;
-                const name = kakao_account.profile.nickname;
-                const email = kakao_account.email;
-                alert('카카오 로그인 성공!\n이름: ' + name + '\n이메일: ' + email);
+              success: async function(res) {
+                console.log('카카오 사용자 정보:', res);
+                
+                const name = res.properties.nickname;
+                const email = res.kakao_account.email || '이메일 정보 없음';
+                const birthday = res.kakao_account.birthday;        // "MMDD"
+                const birthyear = res.kakao_account.birthyear;      // "YYYY"
+                const gender = res.kakao_account.gender;            // "male"/"female"
+                const age_range = res.kakao_account.age_range;      // "20-29"
+                
+                // 나이 계산
+                let age = null;
+                if (birthyear && /^\d{4}$/.test(birthyear)) {
+                  const currentYear = new Date().getFullYear();
+                  age = currentYear - parseInt(birthyear, 10);
+                  if (age < 0 || age > 120) age = null;
+                }
+                
+                // 생년월일 조합
+                let birthdate = birthday;
+                if (birthday && birthyear && birthday.length === 4 && /^\d{4}$/.test(birthday)) {
+                  const month = birthday.substring(0, 2);
+                  const day = birthday.substring(2, 4);
+                  if (parseInt(month) >= 1 && parseInt(month) <= 12 && 
+                      parseInt(day) >= 1 && parseInt(day) <= 31) {
+                    birthdate = `${birthyear}-${month}-${day}`;
+                  }
+                }
+                
+                const userData = { 
+                  name: name, 
+                  email: email, 
+                  provider: 'kakao',
+                  birthdate: birthdate,
+                  birthyear: birthyear,
+                  gender: gender,
+                  age: age
+                };
+                localStorage.setItem('user', JSON.stringify(userData));
+
+                // 서버에 사용자 정보 저장
+                try {
+                  await fetch('http://192.168.0.4:8000/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(userData)
+                  });
+                } catch (error) {
+                  console.error('서버 저장 오류:', error);
+                }
+
+                  // DB에서 사용자 정보 받아와서 누락 체크
+                  try {
+                    const userResponse = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(email)}/kakao`);
+                    if (userResponse.ok) {
+                      const userDataFromDB = await userResponse.json();
+                      console.log('DB에서 받아온 사용자 정보:', userDataFromDB);
+                      function isMissing(val) {
+                        return val === null || val === undefined || val === '' || val === 'null';
+                      }
+                      const missingInfo = [];
+                      if (isMissing(userDataFromDB.birthyear)) missingInfo.push('출생연도');
+                      if (isMissing(userDataFromDB.birthdate)) missingInfo.push('생일');
+                      if (isMissing(userDataFromDB.gender)) missingInfo.push('성별');
+                      if (isMissing(userDataFromDB.age)) missingInfo.push('연령');
+                      if (missingInfo.length > 0) {
+                        window.location.href = 'profile_complete.html';
+                      } else {
+                        window.location.href = 'index.html';
+                      }
+                      return;
+                    }
+                  } catch (error) {
+                    console.error('DB 조회 오류:', error);
+                  }
+                
+                // 부족한 정보가 있는지 확인
+                const missingInfo = [];
+                if (!birthyear) missingInfo.push('출생연도');
+                if (!birthday) missingInfo.push('생일');
+                if (!gender) missingInfo.push('성별');
+                
+                if (missingInfo.length > 0) {
+                    alert('카카오 로그인 성공!\n추가 정보 입력이 필요합니다.');
+                    window.location.href = 'profile_complete.html';
+                } else {
+                    alert('카카오 로그인 성공!\n이름: ' + name + '\n이메일: ' + email);
+                    window.location.href = 'index.html';
+                }
               },
-              fail: function(error) {
-                alert('카카오 사용자 정보 요청 실패: ' + JSON.stringify(error));
+              fail: function(err) {
+                console.error('카카오 사용자 정보 요청 실패:', err);
+                alert('카카오 사용자 정보 요청 실패: ' + JSON.stringify(err));
+                  // 버튼 복원
+                  kakaoBtn.disabled = false;
+                  kakaoBtn.textContent = '카카오 계정으로 시작';
               }
             });
           },
           fail: function(err) {
-            alert('카카오 로그인 실패: ' + JSON.stringify(err));
+            console.error('카카오 로그인 실패:', err);
+            
+            // 더 친화적인 오류 메시지
+            let errorMessage = '카카오 로그인에 실패했습니다.';
+            if (err.error === 'access_denied') {
+              errorMessage = '카카오 로그인이 취소되었습니다.';
+            } else if (err.error === 'invalid_client') {
+              errorMessage = '카카오 앱 설정에 문제가 있습니다.';
+            } else if (err.error === 'invalid_grant') {
+              errorMessage = '인증이 만료되었습니다. 다시 시도해주세요.';
+            }
+            
+            alert(errorMessage);
+            // 버튼 복원
+            kakaoBtn.disabled = false;
+            kakaoBtn.textContent = '카카오 계정으로 시작';
           }
         });
+        }, 1000);
       };
-      // 네이버 OAuth 연동 (access_token 파싱 및 사용자 정보 요청)
-      document.querySelector('.social-naver').onclick = function(e) {
-        e.preventDefault();
-        // 네이버 client_id와 redirect_uri를 아래에 입력하세요
-        const naverClientId = '여기에_본인_네이버_client_id_입력';
-        const redirectUri = encodeURIComponent(window.location.origin + '/signup.html'); // 또는 별도 콜백 페이지
-        const state = Math.random().toString(36).substring(2, 15); // CSRF 방지용 임의 문자열
-        const naverAuthUrl =
-          `https://nid.naver.com/oauth2.0/authorize?response_type=token&client_id=${naverClientId}` +
-          `&redirect_uri=${redirectUri}&state=${state}`;
-        window.location.href = naverAuthUrl;
-      };
-      // 네이버 로그인 후 access_token 파싱 및 사용자 정보 요청
-      (function handleNaverCallback() {
-        // URL에 access_token이 있으면 파싱
-        const hash = window.location.hash;
-        if (hash && hash.includes('access_token')) {
-          const params = new URLSearchParams(hash.substring(1));
-          const accessToken = params.get('access_token');
-          if (accessToken) {
-            // 네이버 사용자 정보 API 요청
-            fetch('https://openapi.naver.com/v1/nid/me', {
-              headers: { 'Authorization': 'Bearer ' + accessToken }
-            })
-              .then(res => res.json())
-              .then(data => {
-                if (data.response) {
-                  const name = data.response.name || data.response.nickname || '';
-                  const email = data.response.email || '';
-                  alert('네이버 로그인 성공!\n이름: ' + name + '\n이메일: ' + email);
-                } else {
-                  alert('네이버 사용자 정보 요청 실패: ' + JSON.stringify(data));
-                }
+
+      
+        // 네이버 OAuth 연동 (Implicit 방식, 개발자센터 설정과 100% 일치)
+        document.querySelector('.social-naver').onclick = function(e) {
+          e.preventDefault();
+          const naverClientId = 'daUa2MdBiKGnLbSIX061';
+          const redirectUri = encodeURIComponent('http://192.168.0.4/naver-callback.html');
+          const state = Math.random().toString(36).substring(2, 15);
+          const naverAuthUrl =
+            `https://nid.naver.com/oauth2.0/authorize?response_type=token&client_id=${naverClientId}` +
+            `&redirect_uri=${redirectUri}&state=${state}`;
+          window.location.href = naverAuthUrl;
+        };
+        // 네이버 로그인 후 access_token 파싱 및 사용자 정보 요청
+        (function handleNaverCallback() {
+          const hash = window.location.hash;
+          if (hash && hash.includes('access_token')) {
+            const params = new URLSearchParams(hash.substring(1));
+            const accessToken = params.get('access_token');
+            if (accessToken) {
+              fetch('/api/naver/v1/nid/me', {
+                headers: { 'Authorization': 'Bearer ' + accessToken }
               })
-              .catch(err => {
-                alert('네이버 사용자 정보 요청 실패: ' + err);
-              });
+                .then(res => res.json())
+                .then(async data => {
+                  console.log('네이버 API 전체 응답:', data);
+                  console.log('네이버 response 객체:', data.response);
+                  console.log('네이버 response 타입:', typeof data.response);
+                  console.log('네이버 response 키들:', Object.keys(data.response || {}));
+                  
+                  if (data.response) {
+                    const name = data.response.name || data.response.nickname || '';
+                    const email = data.response.email || '';
+                    const birthday = data.response.birthday || null;
+                    const birthyear = data.response.birthyear || null;
+                    
+                    // ✅ 여기 추가
+                    let age = null;
+                    if (birthyear && /^\d{4}$/.test(birthyear)) {
+                      const currentYear = new Date().getFullYear();
+                      age = currentYear - parseInt(birthyear, 10);
+                      if (age < 0 || age > 120) age = null;
+                    }
+
+                    console.log('네이버 전체 응답 데이터:', data.response);
+                    console.log('네이버 생년월일 데이터:', { birthday, birthyear });
+                    console.log('네이버 생일 필드:', data.response.birthday);
+                    console.log('네이버 출생연도 필드:', data.response.birthyear);
+                    console.log('네이버 연령대 필드:', data.response.age);
+                    console.log('네이버 모든 필드명:', Object.keys(data.response));
+                    
+                    // 생년월일 조합
+                    let birthdate = birthday;
+                    if (birthday && birthyear && birthday.length === 4 && /^\d{4}$/.test(birthday)) {
+                      const month = birthday.substring(0, 2);
+                      const day = birthday.substring(2, 4);
+                      
+                      if (parseInt(month) >= 1 && parseInt(month) <= 12 && 
+                          parseInt(day) >= 1 && parseInt(day) <= 31) {
+                        birthdate = `${birthyear}-${month}-${day}`;
+                        console.log('네이버 생년월일 변환:', { original: birthday, converted: birthdate });
+                      }
+                    } else if (birthday && !birthyear) {
+                      // 출생연도가 없는 경우, 현재 연도로 추정
+                      const currentYear = new Date().getFullYear();
+                      if (birthday.length === 4 && /^\d{4}$/.test(birthday)) {
+                        const month = birthday.substring(0, 2);
+                        const day = birthday.substring(2, 4);
+                        
+                        if (parseInt(month) >= 1 && parseInt(month) <= 12 && 
+                            parseInt(day) >= 1 && parseInt(day) <= 31) {
+                          birthdate = `${currentYear}-${month}-${day}`;
+                          console.log('네이버 생년월일 (연도 추정):', { original: birthday, converted: birthdate });
+                        }
+                      } else if (birthday.length === 5 && /^\d{2}-\d{2}$/.test(birthday)) {
+                        // "MM-DD" 형식인 경우
+                        const [month, day] = birthday.split('-');
+                        if (parseInt(month) >= 1 && parseInt(month) <= 12 && 
+                            parseInt(day) >= 1 && parseInt(day) <= 31) {
+                          birthdate = `${currentYear}-${month}-${day}`;
+                          console.log('네이버 생년월일 (MM-DD 형식, 연도 추정):', { original: birthday, converted: birthdate });
+                        }
+                      }
+                    }
+                    
+                    const userData = { 
+                      name: name, 
+                      email: email, 
+                      provider: 'naver',
+                      birthdate: birthdate,
+                      birthyear: birthyear,
+                      gender: data.response.gender || null,   // ✅ 추가
+                      age: age
+                    };
+                    localStorage.setItem('user', JSON.stringify(userData));
+
+                    // 서버에 사용자 정보 저장
+                    try {
+                      await fetch('http://192.168.0.4:8000/api/users', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(userData)
+                      });
+                    } catch (error) {
+                      console.error('서버 저장 오류:', error);
+                    }
+
+                    // DB에서 사용자 정보 받아와서 누락 체크
+                    try {
+                      const userResponse = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(email)}/naver`);
+                      if (userResponse.ok) {
+                        const userDataFromDB = await userResponse.json();
+                        console.log('DB에서 받아온 사용자 정보:', userDataFromDB);
+                        function isMissing(val) {
+                          return val === null || val === undefined || val === '' || val === 'null';
+                        }
+                        const missingInfo = [];
+                        if (isMissing(userDataFromDB.birthyear)) missingInfo.push('출생연도');
+                        if (isMissing(userDataFromDB.birthdate)) missingInfo.push('생일');
+                        if (isMissing(userDataFromDB.gender)) missingInfo.push('성별');
+                        if (isMissing(userDataFromDB.age)) missingInfo.push('연령');
+                        if (missingInfo.length > 0) {
+                          window.location.href = 'profile_complete.html';
+                        } else {
+                          window.location.href = 'index.html';
+                        }
+                        return;
+                      }
+                    } catch (error) {
+                      console.error('DB 조회 오류:', error);
+                    }
+
+                    // 부족한 정보가 있는지 확인
+                    const missingInfo = [];
+                    if (!birthyear) missingInfo.push('출생연도');
+                    if (!birthday) missingInfo.push('생일');
+                    if (!data.response.gender) missingInfo.push('성별');
+                    
+                    if (missingInfo.length > 0) {
+                        // alert('네이버 로그인 성공!\n추가 정보 입력이 필요합니다.'); // 주석처리: 성공 메시지 숨김
+                        window.location.href = 'profile_complete.html';
+                    } else {
+                        // alert('네이버 로그인 성공!\n이름: ' + name + '\n이메일: ' + email); // 주석처리: 성공 메시지 숨김
+                        window.location.href = 'index.html';
+                    }
+                  } else {
+                    alert('네이버 사용자 정보 요청 실패: ' + JSON.stringify(data));
+                  }
+                })
+                .catch(err => {
+                  alert('네이버 사용자 정보 요청 실패: ' + err);
+                });
+            }
           }
-        }
-      })();
+        })();
     });
   </script>
 </body>
