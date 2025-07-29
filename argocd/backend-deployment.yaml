@@ -23,6 +23,7 @@ spec:
       containers:
       - name: backend
         image: registry.gitlab.com/team-nutrilogic/project-nutrilogic/backend:latest
+        imagePullPolicy: Always # 수정 사항이 있든 없든 무조건 latest 내려받기 활성화
         ports:
         - containerPort: 8000
           name: api
