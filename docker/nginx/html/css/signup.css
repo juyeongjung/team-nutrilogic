@@ -120,6 +120,29 @@
   margin-right: 10px;
 }
 
+/* 구글 로그인 컨테이너 스타일 */
+#google-signin-container {
+  width: 100%;
+}
+
+#google-signin-container .social-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: none;
+  font-size: 1.05rem;
+  font-weight: 500;
+  padding: 11px 0;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+  box-shadow: 0 1px 4px rgba(53,82,58,0.06);
+  background: #fff;
+  color: #222;
+  border: 1px solid #e0e0d0;
+}
+
 /* 추가 정보 입력 모달 */
 #user-info-modal {
   display: none;
