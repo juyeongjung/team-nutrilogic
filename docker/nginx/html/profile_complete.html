@@ -86,8 +86,9 @@
             // 생년월일 드롭다운 옵션 생성
             initializeBirthdateDropdowns();
 
-            // 현재 정보 표시
-            document.getElementById('current-name').textContent = user.name || '-';
+            // 현재 정보 표시 (이름 우선순위: name > username > 닉네임)
+            const displayName = user.name || user.username || user.nickname || '-';
+            document.getElementById('current-name').textContent = displayName;
             document.getElementById('current-email').textContent = user.email || '-';
             document.getElementById('current-provider').textContent = getProviderName(user.provider);
 
@@ -106,6 +107,9 @@
             if (user.gender) {
                 document.getElementById('gender').value = user.gender;
             }
+
+            // 서버에서 사용자 정보 업데이트 시도 (실패해도 계속 진행)
+            updateUserDataFromServer(user);
         });
 
         // 생년월일 드롭다운 초기화
@@ -148,6 +152,30 @@
                 'naver': '네이버'
             };
             return names[provider] || provider;
+        }
+
+        // 서버에서 사용자 데이터 업데이트 (실패해도 계속 진행)
+        async function updateUserDataFromServer(user) {
+            if (!user || !user.email) return;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
+                
+                if (response.ok) {
+                    const userDataFromServer = await response.json();
+                    localStorage.setItem('user', JSON.stringify(userDataFromServer));
+                    
+                    // UI 업데이트
+                    const displayName = userDataFromServer.name || userDataFromServer.username || userDataFromServer.nickname || '-';
+                    document.getElementById('current-name').textContent = displayName;
+                } else {
+                    console.log('서버에서 사용자 정보 조회 실패 (정상적인 상황) - localStorage 정보 사용');
+                    // 실패해도 계속 진행 (localStorage의 정보 사용)
+                }
+            } catch (error) {
+                console.log('서버에서 사용자 정보 조회 실패 (정상적인 상황):', error);
+                // 실패해도 계속 진행
+            }
         }
 
         // 폼 제출 처리

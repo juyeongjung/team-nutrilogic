@@ -541,7 +541,7 @@ def delete_favorite():
         conn.close()
 
 
-# 기능 7. 랭킹 시스템 API (제품명 기준 중복 제거)
+# 기능 7. 랭킹 시스템 API (제품명 기준 합산)
 @app.route('/api/rankings', methods=['GET'])
 def get_rankings():
     category = request.args.get('category', 'overall')  # overall, demographic, nutrient
@@ -550,27 +550,33 @@ def get_rankings():
     try:
         with conn.cursor() as cursor:
             if category == 'overall':
-                # 전체 랭킹 (제품명 기준으로 중복 제거)
+                # 전체 랭킹 (제품명 기준 합산)
                 sql = """
                     SELECT 
                         MIN(p.product_id) AS product_id,
                         p.name AS product_name,
-                        p.brand,
-                        p.image_url,
-                        n.name AS nutrient_name,
-                        COUNT(uf.user_id) AS favorite_count
+                        MIN(p.brand) AS brand,
+                        MIN(p.image_url) AS image_url,
+                        MIN(n.name) AS nutrient_name,
+                        uf_count.favorite_count AS favorite_count
                     FROM products p
                     LEFT JOIN nutrients n ON p.nutrient_id = n.nutrient_id
-                    LEFT JOIN user_favorites uf ON p.product_id = uf.product_id
-                    GROUP BY p.name, p.brand, p.image_url, n.name
-                    HAVING favorite_count > 0
-                    ORDER BY favorite_count DESC, p.name ASC
+                    LEFT JOIN (
+                        SELECT p2.name, COUNT(uf.user_id) AS favorite_count
+                        FROM user_favorites uf
+                        JOIN products p2 ON uf.product_id = p2.product_id
+                        GROUP BY p2.name
+                    ) uf_count ON p.name = uf_count.name
+                    WHERE uf_count.name IS NOT NULL
+                    GROUP BY p.name, uf_count.favorite_count
+                    HAVING uf_count.favorite_count > 0
+                    ORDER BY uf_count.favorite_count DESC, p.name ASC
                     LIMIT 5
                 """
                 cursor.execute(sql)
                 
             elif category == 'demographic':
-                # 성별/연령대별 랭킹 (제품명 기준으로 중복 제거)
+                # 성별/연령대별 랭킹 (제품명 기준 합산)
                 gender = request.args.get('gender', '')  # M, F, 또는 빈값(전체)
                 age_group = request.args.get('age_group', '')  # 10대, 20대, 30대, 40대, 50대, 60대+
                 
@@ -598,18 +604,24 @@ def get_rankings():
                     SELECT 
                         MIN(p.product_id) AS product_id,
                         p.name AS product_name,
-                        p.brand,
-                        p.image_url,
-                        n.name AS nutrient_name,
-                        COUNT(uf.user_id) AS favorite_count
+                        MIN(p.brand) AS brand,
+                        MIN(p.image_url) AS image_url,
+                        MIN(n.name) AS nutrient_name,
+                        uf_count.favorite_count AS favorite_count
                     FROM products p
                     LEFT JOIN nutrients n ON p.nutrient_id = n.nutrient_id
-                    LEFT JOIN user_favorites uf ON p.product_id = uf.product_id
-                    LEFT JOIN users u ON uf.user_id = u.user_id
-                    WHERE uf.user_id IS NOT NULL {gender_condition} {age_condition}
-                    GROUP BY p.name, p.brand, p.image_url, n.name
-                    HAVING favorite_count > 0
-                    ORDER BY favorite_count DESC, p.name ASC
+                    LEFT JOIN (
+                        SELECT p2.name, COUNT(uf.user_id) AS favorite_count
+                        FROM user_favorites uf
+                        JOIN products p2 ON uf.product_id = p2.product_id
+                        JOIN users u ON uf.user_id = u.user_id
+                        WHERE 1=1 {gender_condition} {age_condition}
+                        GROUP BY p2.name
+                    ) uf_count ON p.name = uf_count.name
+                    WHERE uf_count.name IS NOT NULL
+                    GROUP BY p.name, uf_count.favorite_count
+                    HAVING uf_count.favorite_count > 0
+                    ORDER BY uf_count.favorite_count DESC, p.name ASC
                     LIMIT 5
                 """
                 cursor.execute(sql)
@@ -619,39 +631,50 @@ def get_rankings():
                 nutrient_name = request.args.get('nutrient', '')  # 특정 영양성분명
                 
                 if nutrient_name:
-                    # 특정 영양성분의 제품 랭킹 (제품명 기준으로 중복 제거)
+                    # 특정 영양성분의 제품 랭킹 (제품명 기준 합산)
                     sql = """
                         SELECT 
                             MIN(p.product_id) AS product_id,
                             p.name AS product_name,
-                            p.brand,
-                            p.image_url,
-                            n.name AS nutrient_name,
-                            COUNT(uf.user_id) AS favorite_count
+                            MIN(p.brand) AS brand,
+                            MIN(p.image_url) AS image_url,
+                            MIN(n.name) AS nutrient_name,
+                            uf_count.favorite_count AS favorite_count
                         FROM products p
                         LEFT JOIN nutrients n ON p.nutrient_id = n.nutrient_id
-                        LEFT JOIN user_favorites uf ON p.product_id = uf.product_id
-                        WHERE n.name LIKE %s
-                        GROUP BY p.name, p.brand, p.image_url, n.name
-                        HAVING favorite_count > 0
-                        ORDER BY favorite_count DESC, p.name ASC
+                        LEFT JOIN (
+                            SELECT p2.name, COUNT(uf.user_id) AS favorite_count
+                            FROM user_favorites uf
+                            JOIN products p2 ON uf.product_id = p2.product_id
+                            GROUP BY p2.name
+                        ) uf_count ON p.name = uf_count.name
+                        WHERE n.name LIKE %s AND uf_count.name IS NOT NULL
+                        GROUP BY p.name, uf_count.favorite_count
+                        HAVING uf_count.favorite_count > 0
+                        ORDER BY uf_count.favorite_count DESC, p.name ASC
                         LIMIT 5
                     """
                     cursor.execute(sql, (f'%{nutrient_name}%',))
                 else:
-                    # 모든 영양성분별 랭킹 (영양성분별로 그룹화)
+                    # 모든 영양성분별 랭킹 (영양성분명으로 그룹화)
                     sql = """
                         SELECT 
-                            n.nutrient_id,
+                            MIN(n.nutrient_id) AS nutrient_id,
                             n.name AS nutrient_name,
-                            COUNT(uf.user_id) AS total_favorites,
+                            SUM(uf_count.favorite_count) AS total_favorites,
                             COUNT(DISTINCT p.name) AS product_count
                         FROM nutrients n
                         LEFT JOIN products p ON n.nutrient_id = p.nutrient_id
-                        LEFT JOIN user_favorites uf ON p.product_id = uf.product_id
-                        GROUP BY n.nutrient_id, n.name
-                        HAVING total_favorites > 0
-                        ORDER BY total_favorites DESC, n.name ASC
+                        LEFT JOIN (
+                            SELECT p2.name, COUNT(uf.user_id) AS favorite_count
+                            FROM user_favorites uf
+                            JOIN products p2 ON uf.product_id = p2.product_id
+                            GROUP BY p2.name
+                        ) uf_count ON p.name = uf_count.name
+                        WHERE uf_count.name IS NOT NULL
+                        GROUP BY n.name
+                        HAVING SUM(uf_count.favorite_count) > 0
+                        ORDER BY SUM(uf_count.favorite_count) DESC, n.name ASC
                         LIMIT 5
                     """
                     cursor.execute(sql)

@@ -1,5 +1,4 @@
 //product_detail.js - 제품 상세 페이지 JavaScript 파일
-const API_BASE_URL = 'http://192.168.0.4:8000/api';
 
 // URL에서 productId 추출 (URL 파라미터에서 제품 ID를 가져옴)
 function getProductId() {

@@ -1,6 +1,4 @@
 //nutrilogic.js - 영양제 추천 서비스 메인 JavaScript 파일
-// API 기본 URL
-const API_BASE_URL = 'http://192.168.0.4:8000/api';
 
 // 전역 변수
 let categories = [];           // 증상 카테고리 목록
@@ -396,6 +394,7 @@ async function renderCategoryProductsByNutrient(targetId, nutrientGroups, catego
 
 
 // 제품 목록 렌더링 함수 (백엔드 API 응답 구조에 맞게 수정됨, targetId, products, categoryTitle 매개변수 사용)
+// 제품 목록 렌더링 함수 (백엔드 API 응답 구조에 맞게 수정됨, targetId, products, categoryTitle 매개변수 사용)
 function renderProducts(targetId, products, categoryTitle) {
   const target = document.getElementById(targetId);
   if (!products || products.length === 0) {
@@ -413,8 +412,8 @@ function renderProducts(targetId, products, categoryTitle) {
   target.innerHTML = title + `<div class="products">` +
     products.map(product => {
       const isFavorite = favoriteIds.includes(product.product_id);
-      const imageUrl = product.image_url || 'images/vitamin_supplements.jpg'; // 기본 이미지 경로
-      const nutrientName = product.nutrient_name || ''; // 영양성분 표시
+      const imageUrl = product.image_url || 'images/vitamin_supplements.jpg';
+      const nutrientName = product.nutrient_name || '';
 
       return `
         <div class="product-card" onclick="window.location.href='product_detail.html?productId=${product.product_id}${catParam}'">
@@ -426,7 +425,9 @@ function renderProducts(targetId, products, categoryTitle) {
           </div>
           <div class="product-name">${product.product_name}</div>
           <div class="product-manuf">${product.brand || product.manufacturer || '브랜드 정보 없음'}</div>
-                          <div class="product-nutrient" style="background: #e6b85c; color: white; font-weight: 600; font-size: 0.8rem; padding: 4px 8px; border-radius: 12px; display: inline-block; margin-top: 4px;">${nutrientName}</div>
+          <div class="product-nutrient" style="background: #e6b85c; color: white; font-weight: 600; font-size: 0.8rem; padding: 4px 8px; border-radius: 12px; display: inline-block; margin-top: 4px;">
+            ${nutrientName}
+          </div>
         </div>
       `;
     }).join('') + `</div>`;
@@ -438,8 +439,10 @@ function renderProducts(targetId, products, categoryTitle) {
       handleFavoriteClick(e, this.getAttribute('data-id'));
     });
   });
+
   updateFavoriteStars(); // 별 클릭 이벤트 등록 후 updateFavoriteStars 호출
 }
+
 
 
 
@@ -574,113 +577,68 @@ function initializeChatbot() {
 
 // 챗봇 메시지 전송 함수 (사용자 입력을 받아 AI 추천 시스템에 전송하고 응답을 처리)
 async function handleChatSubmit() {
-    const input = document.getElementById('chatbot-input');
-    const userMessage = input.value.trim();
-    
-    if (!userMessage) return;
-    
-    // 사용자 메시지 추가
-    currentChatHistory.push({
-        type: 'user',
-        text: userMessage,
-        timestamp: new Date()
+  const inputField = document.getElementById('chatbot-input');
+  const userMessage = inputField.value.trim();
+  if (!userMessage) return;
+
+  // 사용자 메시지 추가
+  currentChatHistory.push({
+    type: 'user',
+    text: userMessage,
+    timestamp: new Date()
+  });
+  renderChatMessages();
+  inputField.value = '';
+
+  try {
+    const response = await fetch('http://localhost:8083/api/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: userMessage })
     });
-    
-    input.value = '';
-    renderChatMessages();
-    
-    // 로딩 메시지 표시
+
+    const result = await response.json();
+
+    // FastAPI에서 {"response": "..."} 형식으로 오기 때문에 이렇게 수정
+    const botReply = result.response || 'AI 응답이 비어 있습니다.';
+
     currentChatHistory.push({
-        type: 'bot',
-        text: '증상을 분석하고 있습니다...',
-        timestamp: new Date(),
-        isLoading: true
+      type: 'bot',
+      text: botReply,
+      timestamp: new Date()
     });
     renderChatMessages();
-    
-    try {
-        const response = await fetch(`${API_BASE_URL}/recommend`, { // 해당 부분에 AI 연결해야 할 듯
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ text: userMessage })
-        });
-        
-        const data = await response.json();
-        
-        // 로딩 메시지 제거
-        currentChatHistory.pop();
-        
-        // 응답 메시지 생성
-        let responseText = '';
-        if (data.matched_symptoms && data.matched_symptoms.length > 0) {
-            responseText = `인식된 증상: ${data.matched_symptoms.join(', ')}\n\n`;
-            
-            if (data.products && data.products.length > 0) {
-                responseText += '다음 영양제를 추천드립니다:';
-                
-                // 봇 응답 추가
-                currentChatHistory.push({
-                    type: 'bot',
-                    text: responseText,
-                    timestamp: new Date()
-                });
-                
-                renderChatMessages();
-                
-                // 추천 제품 표시
-                document.getElementById('chatbot-recommend').innerHTML = `
-                    <div class="section-title" style="margin-top: 24px;">추천 영양제</div>
-                    ${renderProducts(data.products)}
-                `;
-            } else {
-                responseText += '죄송합니다. 해당 증상에 맞는 영양제를 찾을 수 없습니다.';
-                currentChatHistory.push({
-                    type: 'bot',
-                    text: responseText,
-                    timestamp: new Date()
-                });
-                renderChatMessages();
-            }
-        } else {
-            responseText = '죄송합니다. 입력하신 증상을 인식할 수 없습니다. 다른 방식으로 증상을 설명해주세요.';
-            currentChatHistory.push({
-                type: 'bot',
-                text: responseText,
-                timestamp: new Date()
-            });
-            renderChatMessages();
-        }
-        
-    } catch (error) {
-        console.error('챗봇 요청 오류:', error);
-        
-        // 로딩 메시지 제거
-        currentChatHistory.pop();
-        
-        currentChatHistory.push({
-            type: 'bot',
-            text: '죄송합니다. 서비스에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.',
-            timestamp: new Date()
-        });
-        renderChatMessages();
-    }
+
+    // 추후 확장: Claude 응답에 products 등 추가되면 여기에서 처리
+    // if (result.products?.length > 0) {
+    //   renderProducts("chatbot-recommend", result.products);
+    // }
+
+  } catch (error) {
+    console.error('에러:', error);
+    currentChatHistory.push({
+      type: 'bot',
+      text: '서버 오류로 응답을 받지 못했습니다. 잠시 후 다시 시도해주세요.',
+      timestamp: new Date()
+    });
+    renderChatMessages();
+  }
 }
+
+
 
 // 챗봇 메시지 렌더링 함수 (currentChatHistory 배열의 메시지들을 화면에 표시)
 function renderChatMessages() {
     const messagesDiv = document.getElementById('chatbot-messages');
-    
-    // 챗봇 요소가 없으면 함수 종료
     if (!messagesDiv) return;
-    
+
     messagesDiv.innerHTML = currentChatHistory.map(message => {
         const timeStr = message.timestamp.toLocaleTimeString('ko-KR', {
             hour: '2-digit',
             minute: '2-digit'
         });
-        
+
+        // 사용자 메시지
         if (message.type === 'user') {
             return `
                 <div style="margin-bottom: 12px; text-align: right;">
@@ -690,19 +648,48 @@ function renderChatMessages() {
                     <div style="font-size: 0.8rem; color: #888; margin-top: 4px;">${timeStr}</div>
                 </div>
             `;
-        } else {
+        }
+
+        // 챗봇 메시지
+        else {
+            let content = '';
+
+            if (typeof message.text === 'string') {
+                content = message.isLoading
+                    ? `<span style="animation: pulse 1.5s infinite;">💭 ${message.text}</span>`
+                    : message.text;
+            } 
+            
+            else if (typeof message.text === 'object') {
+                const symptoms = message.text.matched_symptoms?.join(", ") || "해당 없음";
+
+                const productsHTML = (message.text.products || []).map(p => `
+                    <div style="border: 1px solid #ccc; padding: 8px; margin-top: 8px; border-radius: 8px;">
+                        <strong>${p.product_name}</strong><br>
+                        <span style="font-size: 0.9rem;">${p.manufacturer}</span><br>
+                        <img src="${p.image_url}" alt="${p.product_name}" style="max-width: 120px; margin: 6px 0;"><br>
+                        <a href="${p.product_url}" target="_blank" style="color: #007BFF;">제품 보러가기</a>
+                    </div>
+                `).join("") || "<div>추천된 제품이 없습니다.</div>";
+
+                content = `
+                    <div style="margin-bottom: 6px;"><strong>🧬 매칭된 증상:</strong> ${symptoms}</div>
+                    <div><strong>💊 추천 제품:</strong></div>
+                    ${productsHTML}
+                `;
+            }
+
             return `
                 <div style="margin-bottom: 12px; text-align: left;">
                     <div style="display: inline-block; background: white; color: #35523a; padding: 8px 12px; border-radius: 12px; max-width: 80%; word-wrap: break-word; white-space: pre-line;">
-                        ${message.isLoading ? '<span style="animation: pulse 1.5s infinite;">💭 ' + message.text + '</span>' : message.text}
+                        ${content}
                     </div>
                     <div style="font-size: 0.8rem; color: #888; margin-top: 4px;">${timeStr}</div>
                 </div>
             `;
         }
     }).join('');
-    
-    // 스크롤을 맨 아래로
+
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }
 

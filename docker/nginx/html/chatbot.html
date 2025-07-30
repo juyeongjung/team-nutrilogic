@@ -11,11 +11,7 @@
   <div class="header">
     <div class="header-inner">
       <div class="logo-section" onclick="goToHome()">
-        <img class="logo-img" src="public/assets/nutrilogic_con.png" alt="Nutri Logic 로고" onerror="this.style.display='none'" />
-        <div>
-          <div class="brand-title">Nutri Logic</div>
-          <div class="brand-desc">PREMIUM SUPPLEMENTS</div>
-        </div>
+        <img class="logo-img" src="public/assets/NUTRI_LOGIC.png" alt="Nutri Logic 로고" onerror="this.style.display='none'">
       </div>
       <div class="auth-section">
         <div id="user-info" class="user-info" style="display:none;">
@@ -61,6 +57,9 @@
   
   <script src="js/nutrilogic.js"></script>
   <script>
+    // API 기본 URL 전역변수
+    const API_BASE_URL = 'http://192.168.0.4:8000/api';
+    
     // ==================== 페이지 초기화 ====================
     // 페이지 로드 시 초기화 (로그인 상태 확인, 챗봇 초기화)
     document.addEventListener('DOMContentLoaded', function() {
@@ -93,7 +92,7 @@
       if (!user || !user.email) return;
       
       try {
-        const response = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
+        const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
         
         if (response.ok) {
           const userDataFromServer = await response.json();

@@ -11,11 +11,7 @@
   <div class="header">
     <div class="header-inner">
       <div class="logo-section" onclick="goToHome()">
-        <img class="logo-img" src="public/assets/nutrilogic_con.png" alt="Nutri Logic 로고" />
-        <div>
-          <div class="brand-title">Nutri Logic</div>
-          <div class="brand-desc">PREMIUM SUPPLEMENTS</div>
-        </div>
+        <img class="logo-img" src="public/assets/NUTRI_LOGIC.png" alt="Nutri Logic 로고" onerror="this.style.display='none'">
       </div>
       <div style="display:flex;gap:10px;align-items:center;">
         <button onclick="window.location.href='index.html'" class="header-btn">홈으로</button>
@@ -120,6 +116,9 @@
   </div>
 
   <script>
+    // API 기본 URL 전역변수
+    const API_BASE_URL = 'http://192.168.0.4:8000/api';
+    
     document.addEventListener('DOMContentLoaded', function() {
       initializeBirthdateDropdowns();
       loadUserProfile();
@@ -160,7 +159,7 @@
       const user = JSON.parse(localStorage.getItem('user') || 'null');
       let provider = user?.provider;
       try {
-        const response = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(user.email)}/${encodeURIComponent(provider || 'kakao')}`);
+        const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(user.email)}/${encodeURIComponent(provider || 'kakao')}`);
         
         if (response.ok) {
           const userData = await response.json();
@@ -302,6 +301,7 @@
       return birthdate;
     }
 
+    //================== 연령대에서 연령으로 바꿔서 불필요할 것 같음 일단 냅둠 ==================
     // 연령대 포맷팅
     function formatAgeRange(ageRange, birthdate) {
       console.log('연령대 계산:', { ageRange, birthdate });
@@ -425,7 +425,7 @@
         return;
       }
       try {
-        const res = await fetch(`http://192.168.0.4:8000/api/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
+        const res = await fetch(`${API_BASE_URL}/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
         if (!res.ok) throw new Error('서버 오류');
         const favorites = await res.json();
         if (!favorites || favorites.length === 0) {
@@ -461,7 +461,7 @@
       const user = JSON.parse(localStorage.getItem('user') || 'null');
       if (!user || !user.email) return;
       try {
-        await fetch('http://192.168.0.4:8000/api/favorites', {
+        await fetch(`${API_BASE_URL}/favorites`, {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: user.email, provider: user.provider, product_id: productId })
@@ -523,7 +523,7 @@
       
       // 서버에 사용자 정보 업데이트
       try {
-        await fetch(`http://192.168.0.4:8000/api/users`, {
+        await fetch(`${API_BASE_URL}/users`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 

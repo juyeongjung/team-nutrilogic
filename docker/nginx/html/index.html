@@ -13,11 +13,7 @@
     <div class="header-inner">
       <!-- 로고 영역 (클릭 시 홈으로 이동) -->
       <div class="logo-section" onclick="goToHome()">
-        <img class="logo-img" src="public/assets/leaf_ver_icon.png" alt="Nutri Logic 로고" onerror="this.style.display='none'" />
-        <div>
-          <div class="brand-title">Nutri Logic</div>
-          <div class="brand-desc">PREMIUM SUPPLEMENTS</div>
-        </div>
+        <img class="logo-img" src="public/assets/NUTRI_LOGIC.png" alt="Nutri Logic 로고" onerror="this.style.display='none'" />
       </div>
       <!-- 사용자 인증 섹션 (로그인/로그아웃, 마이페이지) -->
       <div class="auth-section">
@@ -51,7 +47,7 @@
         <div class="brand-section-title">Nutri Logic, 영양제 추천 플랫폼</div>
         <div class="brand-section-desc">최고의 원료와 과학적 배합으로<br>당신의 건강을 책임집니다.</div>
       </div>
-      <div class="brand-section-img" style="border-radius:28px;border:2px solid #e6b85c;background:#e6b85c;padding:2px;box-sizing:border-box;">
+      <div class="brand-section-img" style="border-radius:28px;border:2px solid #e6b85c;background:#e6b85c;padding:2px;box-sizing:border-box;margin-left:auto;">
         <img src="public/assets/leaf_ver_con.png" alt="브랜드 이미지" style="width:100%;height:100%;object-fit:contain;border-radius:26px;" />
       </div>
     </div>
@@ -67,7 +63,7 @@
       </div>
       <!-- 검색 탭 콘텐츠 (제품명/영양성분 검색) -->
       <div id="section-search" class="section active" style="padding:0 24px 24px 24px;margin:0;border-radius:0;">
-        <div class="section-title">제품 및 영양성분 검색</div>
+        <div class="section-title" style="padding: 16px 0 8px 0;">제품 및 영양성분 검색</div>
         <div style="margin-bottom:18px;">
           <input id="search-input" type="text" placeholder="제품명 또는 영양성분을 입력하세요 (예: 비타민 D, 오메가3)"
             class="search-input" oninput="handleSearch()">
@@ -150,6 +146,9 @@
   <!-- JavaScript 파일 로드 -->
   <script src="js/nutrilogic.js"></script>
   <script>
+    // API 기본 URL 전역변수
+    const API_BASE_URL = 'http://192.168.0.4:8000/api';
+    
     // ==================== 페이지 초기화 ====================
     // 페이지 로드 시 초기화 (로그인 상태 확인, 즐겨찾기 로드, 랭킹 시스템 초기화)
     document.addEventListener('DOMContentLoaded', function() {
@@ -185,7 +184,7 @@
       if (!user || !user.email) return;
       
       try {
-        const response = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
+        const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
         
         if (response.ok) {
           const userDataFromServer = await response.json();
@@ -270,6 +269,24 @@
       document.getElementById(`tab-${tabName}`).classList.add('active');
       document.getElementById(`section-${tabName}`).classList.add('active');
       
+      // 랭킹 섹션 제어 (검색 탭일 때만 보이기)
+      const rankingsSection = document.getElementById('rankings-section');
+      if (rankingsSection) {
+        if (tabName === 'search') {
+          // 검색 탭일 때만 랭킹 섹션 보이기
+          rankingsSection.style.display = 'block';
+          
+          // 검색 입력창 및 결과 초기화
+          const input = document.getElementById('search-input');
+          if (input) input.value = '';
+          const resultsDiv = document.getElementById('search-results');
+          if (resultsDiv) resultsDiv.innerHTML = '';
+        } else {
+          // 카테고리 탭일 때는 랭킹 섹션 숨기기
+          rankingsSection.style.display = 'none';
+        }
+      }
+      
       // 카테고리 탭 클릭 시 첫 번째 카테고리 자동 선택
       if (tabName === 'category') {
         setTimeout(() => {
@@ -279,6 +296,88 @@
           }
         }, 100);
       }
+    }
+
+    // ==================== 검색 기능 ====================
+    // 제품 검색 함수 (사용자 입력을 받아 API로 제품을 검색하고 결과를 표시)
+    async function handleSearch() {
+      let query = document.getElementById('search-input').value.trim();
+      const resultsDiv = document.getElementById('search-results');
+      const rankingsSection = document.getElementById('rankings-section');
+      
+      if (!query) {
+        resultsDiv.innerHTML = '';
+        // 검색어가 없으면 랭킹 섹션 보이기
+        if (rankingsSection) {
+          rankingsSection.style.display = 'block';
+        }
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/products?query=${encodeURIComponent(query)}`);
+        const products = await response.json();
+        
+        // 중복 제거 (동일한 제품명의 제품 중 첫 번째만 표시)
+        const uniqueProducts = products.filter(
+          (item, index, self) =>
+            index === self.findIndex(t => t.product_name === item.product_name)
+        );
+
+        if (products.length === 0) {
+          resultsDiv.innerHTML = '<p style="text-align: center; color: #888; padding: 20px;">검색 결과가 없습니다.</p>';
+        } else {
+          renderProducts('search-results', uniqueProducts);
+        }
+        
+        // 검색 결과가 있으면 랭킹 섹션 숨기기
+        if (rankingsSection) {
+          rankingsSection.style.display = 'none';
+        }
+      } catch (error) {
+        console.error('검색 오류:', error);
+        resultsDiv.innerHTML = '<p style="text-align: center; color: #ff6b6b; padding: 20px;">검색 중 오류가 발생했습니다.</p>';
+      }
+    }
+
+    // 제품 렌더링 함수 (검색 결과를 카드 형태로 표시)
+    function renderProducts(targetId, products, categoryTitle) {
+      const target = document.getElementById(targetId);
+      
+      if (!products || products.length === 0) {
+        target.innerHTML = '<div style="color:#888;text-align:center;padding:24px 0;">검색 결과가 없습니다.</div>';
+        return;
+      }
+
+      let html = '';
+      if (categoryTitle) {
+        html += `<h3 style="color: #181818; margin-bottom: 20px; font-size: 1.5rem; font-weight: 700;">${categoryTitle}</h3>`;
+      }
+
+      html += '<div class="product-grid">';
+      products.forEach(product => {
+        html += `
+          <div class="product-card" onclick="openProductDetail('${product.product_id}')" style="background: #fff; border-radius: 14px; padding: 20px 12px 16px 12px; box-shadow: 0 2px 8px rgba(53,82,58,0.07); cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 220px; height: 100%; box-sizing: border-box; transition: box-shadow 0.2s;">
+            <span class="favorite-star" data-id="${product.product_id}" style="position: absolute !important; top: 12px !important; right: 12px !important; font-size: 2.4rem !important; cursor: pointer !important; color: #ffd700 !important; transition: color 0.2s !important; z-index: 2 !important; font-weight: bold !important; text-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;" onclick="event.stopPropagation(); handleFavoriteClick(event, '${product.product_id}')">
+              ${favoriteIds.includes(product.product_id) ? '★' : '☆'}
+            </span>
+            <div style="text-align: center; margin-bottom: 16px; width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; background: #ffffff; border-radius: 12px;">
+              <img src="${product.image_url || product.item?.image_url || 'images/vitamin_supplements.jpg'}" alt="${product.product_name}" 
+                   style="width: 100%; height: 100%; object-fit: contain; border-radius: 12px;" 
+                   onerror="this.src='images/vitamin_supplements.jpg'">
+            </div>
+            <div class="product-name" style="font-weight: 900; color: #181818 !important; font-size: 1rem; margin-bottom: 12px; text-align: center; min-height: auto; height: auto; display: block; line-height: 1.4; width: 100%; padding: 8px 4px; overflow: visible; max-height: none;">
+              ${product.product_name}
+            </div>
+            <div class="product-brand" style="color: #888; font-size: 1.13rem; font-weight: 700; margin-top: 18px; margin-bottom: 0; text-align: center; display: block; margin-left: auto; margin-right: auto; width: auto;">
+              ${product.brand || '제조사 정보 없음'}
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      
+      target.innerHTML = html;
     }
 
     // ==================== FDA 팝업 관리 ====================
@@ -363,7 +462,7 @@
       container.innerHTML = '<div class="loading">랭킹을 불러오는 중...</div>';
       
       try {
-        const response = await fetch('http://192.168.0.4:8000/api/rankings?category=overall');
+        const response = await fetch(`${API_BASE_URL}/rankings?category=overall`);
         const rankings = await response.json();
         
         if (rankings.length === 0) {
@@ -371,20 +470,52 @@
           return;
         }
         
-        const html = rankings.map((item, index) => `
-          <div class="ranking-item" onclick="openProductDetail('${item.product_id}')">
-            <div class="ranking-number ${index < 3 ? `rank-${index + 1}` : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
-            <div class="ranking-product">
-              <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" 
-                   class="ranking-image" onerror="this.src='images/vitamin_supplements.jpg'">
-              <div class="ranking-info">
-                <div class="ranking-name">${item.product_name}</div>
-                <div class="ranking-brand">${item.brand || '제조사 정보 없음'}</div>
-                <div class="ranking-nutrient">${item.nutrient_name || '영양성분 정보 없음'}</div>
+        // 백엔드에서 이미 합산된 데이터를 그대로 사용
+        const html = rankings.map((item, index) => {
+          const favoriteCount = item.favorite_count;
+          
+          // 같은 즐겨찾기 횟수일 때 같은 등수로 표시
+          let rankDisplay;
+          let rankClass = '';
+          
+          // 이전 항목과 같은 즐겨찾기 횟수인지 확인
+          const prevItem = rankings[index - 1];
+          if (prevItem && prevItem.favorite_count === item.favorite_count) {
+            // 같은 등수로 표시 (이전 항목과 동일)
+            if (index < 3) {
+              rankDisplay = ['🥇', '🥈', '🥉'][index - 1];
+              rankClass = `rank-${index}`;
+            } else {
+              rankDisplay = index;
+              rankClass = '';
+            }
+          } else {
+            // 새로운 등수
+            if (index < 3) {
+              rankDisplay = ['🥇', '🥈', '🥉'][index];
+              rankClass = `rank-${index + 1}`;
+            } else {
+              rankDisplay = index + 1;
+              rankClass = '';
+            }
+          }
+          
+          return `
+            <div class="ranking-item" onclick="openProductDetail('${item.product_id}')">
+              <div class="ranking-number ${rankClass}">${rankDisplay}</div>
+              <div class="ranking-product">
+                <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" 
+                     class="ranking-image" onerror="this.src='images/vitamin_supplements.jpg'">
+                <div class="ranking-info">
+                  <div class="ranking-name">${item.product_name}</div>
+                  <div class="ranking-brand">${item.brand || '제조사 정보 없음'}</div>
+                  <div class="ranking-nutrient">${item.nutrient_name || '영양성분 정보 없음'}</div>
+                  <div class="ranking-favorite-count" style="color: #ff6b35; font-size: 0.9rem; font-weight: 600; margin-top: 4px;">즐겨찾기 ${favoriteCount}회</div>
+                </div>
               </div>
             </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
         
         container.innerHTML = html;
       } catch (error) {
@@ -402,32 +533,65 @@
       container.innerHTML = '<div class="loading">랭킹을 불러오는 중...</div>';
       
       try {
-        let url = 'http://192.168.0.4:8000/api/rankings?category=demographic';
+        let url = `${API_BASE_URL}/rankings?category=demographic`;
         if (gender) url += `&gender=${gender}`;
         if (ageGroup) url += `&age_group=${ageGroup}`;
         
         const response = await fetch(url);
         const rankings = await response.json();
+        console.log('성별/연령대 랭킹 - 백엔드에서 받은 데이터:', rankings);
         
         if (rankings.length === 0) {
           container.innerHTML = '<div class="no-data">해당 조건의 즐겨찾기된 제품이 없습니다.</div>';
           return;
         }
         
-        const html = rankings.map((item, index) => `
-          <div class="ranking-item" onclick="openProductDetail('${item.product_id}')">
-            <div class="ranking-number ${index < 3 ? `rank-${index + 1}` : ''}">${index < 3 ? ['🥇', '🥈', '🥉'][index] : index + 1}</div>
-            <div class="ranking-product">
-              <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" 
-                   class="ranking-image" onerror="this.src='images/vitamin_supplements.jpg'">
-              <div class="ranking-info">
-                <div class="ranking-name">${item.product_name}</div>
-                <div class="ranking-brand">${item.brand || '제조사 정보 없음'}</div>
-                <div class="ranking-nutrient">${item.nutrient_name || '영양성분 정보 없음'}</div>
+        // 백엔드에서 이미 합산된 데이터를 그대로 사용
+        const html = rankings.map((item, index) => {
+          const favoriteCount = item.favorite_count;
+          
+          // 같은 즐겨찾기 횟수일 때 같은 등수로 표시
+          let rankDisplay;
+          let rankClass = '';
+          
+          // 이전 항목과 같은 즐겨찾기 횟수인지 확인
+          const prevItem = rankings[index - 1];
+          if (prevItem && prevItem.favorite_count === item.favorite_count) {
+            // 같은 등수로 표시 (이전 항목과 동일)
+            if (index < 3) {
+              rankDisplay = ['🥇', '🥈', '🥉'][index - 1];
+              rankClass = `rank-${index}`;
+            } else {
+              rankDisplay = index;
+              rankClass = '';
+            }
+          } else {
+            // 새로운 등수
+            if (index < 3) {
+              rankDisplay = ['🥇', '🥈', '🥉'][index];
+              rankClass = `rank-${index + 1}`;
+            } else {
+              rankDisplay = index + 1;
+              rankClass = '';
+            }
+          }
+          
+          return `
+            <div class="ranking-item" onclick="openProductDetail('${item.product_id}')">
+              <div class="ranking-number ${rankClass}">${rankDisplay}</div>
+              <div class="ranking-product">
+                <img src="${item.image_url || 'images/vitamin_supplements.jpg'}" alt="${item.product_name}" 
+                     class="ranking-image" onerror="this.src='images/vitamin_supplements.jpg'">
+                <div class="ranking-info">
+                  <div class="ranking-name">${item.product_name}</div>
+                  <div class="ranking-brand">${item.brand || '제조사 정보 없음'}</div>
+                  <div class="ranking-nutrient">${item.nutrient_name || '영양성분 정보 없음'}</div>
+                  <div class="ranking-favorite-count" style="color: #ff6b35; font-size: 0.9rem; font-weight: 600; margin-top: 4px;">즐겨찾기 ${favoriteCount}회</div>
+                </div>
               </div>
             </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
         
         container.innerHTML = html;
       } catch (error) {
@@ -444,7 +608,7 @@
       container.innerHTML = '<div class="loading">랭킹을 불러오는 중...</div>';
       
       try {
-        let url = 'http://192.168.0.4:8000/api/rankings?category=nutrient';
+        let url = `${API_BASE_URL}/rankings?category=nutrient`;
         if (nutrient) url += `&nutrient=${nutrient}`;
         
         const response = await fetch(url);
@@ -511,7 +675,7 @@
     // 영양성분 옵션 로드 (랭킹 필터용 드롭다운 옵션)
     async function loadNutrientOptions() {
       try {
-        const response = await fetch('http://192.168.0.4:8000/api/rankings/options');
+        const response = await fetch(`${API_BASE_URL}/rankings/options`);
         const options = await response.json();
         
         const nutrientFilter = document.getElementById('nutrient-filter');
@@ -538,7 +702,7 @@
     // 카테고리 로드 (증상별 영양제 분류)
     async function loadCategories() {
       try {
-        const response = await fetch('http://192.168.0.4:8000/api/symptoms');
+        const response = await fetch(`${API_BASE_URL}/symptoms`);
         const categories = await response.json();
 
         const categoriesDiv = document.getElementById('category-list');
@@ -571,7 +735,7 @@
       console.log('카테고리 제품 로드 시작:', symptomId, symptomName);
 
       try {
-        const response = await fetch(`http://192.168.0.4:8000/api/symptoms/${symptomId}/products`);
+        const response = await fetch(`${API_BASE_URL}/symptoms/${symptomId}/products`);
         const data = await response.json();
         console.log('서버에서 받은 데이터:', data);
 
@@ -579,9 +743,6 @@
         data.forEach(nutrient => {
           if (Array.isArray(nutrient.products) && nutrient.products.length > 0) {
             let nutrientName = nutrient.nutrient_name;
-            if (nutrientName) {
-              nutrientName = nutrientName.replace(/가르니시아/g, '가르시니아');
-            }
             nutrientGroups[nutrientName] = {
               products: nutrient.products,
               benefit: nutrient.benefit
@@ -594,9 +755,6 @@
         window.RESEARCH_BY_NUTRIENT = {};
         data.forEach(nutrient => {
           let name = nutrient.nutrient_name?.trim();
-          if (name) {
-            name = name.replace(/가르니시아/g, '가르시니아');
-          }
           if (name && Array.isArray(nutrient.recommendations) && nutrient.recommendations.length > 0) {
             window.RESEARCH_BY_NUTRIENT[name] = nutrient.recommendations;
           }
@@ -754,7 +912,7 @@
       try {
         if (isFavorite) {
           // 즐겨찾기 해제
-          await fetch(`http://192.168.0.4:8000/api/favorites`, {
+          await fetch(`${API_BASE_URL}/favorites`, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, provider, product_id: productId })
@@ -763,7 +921,7 @@
           favoriteIds = favoriteIds.filter(id => id !== productId);
         } else {
           // 즐겨찾기 추가
-          await fetch(`http://192.168.0.4:8000/api/favorites`, {
+          await fetch(`${API_BASE_URL}/favorites`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, provider, product_id: productId })
@@ -801,7 +959,7 @@
       }
 
       try {
-        const response = await fetch(`http://192.168.0.4:8000/api/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
+        const response = await fetch(`${API_BASE_URL}/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
         if (response.ok) {
           const favoritesData = await response.json();
           favoriteIds = favoritesData.map(item => item.product_id);

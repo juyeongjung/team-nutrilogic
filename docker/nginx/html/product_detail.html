@@ -11,11 +11,7 @@
   <div class="header">
     <div class="header-inner">
       <div class="logo-section" onclick="goToHome()">
-        <img class="logo-img" src="public/assets/nutrilogic_con.png" alt="Nutri Logic 로고" />
-        <div>
-          <div class="brand-title">Nutri Logic</div>
-          <div class="brand-desc">PREMIUM SUPPLEMENTS</div>
-        </div>
+        <img class="logo-img" src="public/assets/NUTRI_LOGIC.png" alt="Nutri Logic 로고" onerror="this.style.display='none'">
       </div>
       <div class="auth-section">
         <div id="user-info" class="user-info" style="display:none;">
@@ -108,7 +104,8 @@
 
   <script src="js/product_detail.js"></script>
   <script>
-    const API_BASE = 'http://192.168.0.4:8000';
+    // API 기본 URL 전역변수
+    const API_BASE_URL = 'http://192.168.0.4:8000/api';
 
     // 로그인 상태 확인 및 버튼 토글 (빠른 로딩 + 백그라운드 업데이트)
     function checkLoginStatus() {
@@ -185,7 +182,7 @@
       if (!user || !user.email) return;
       
       try {
-        const response = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
+        const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(user.email)}/${encodeURIComponent(user.provider || 'kakao')}`);
         
         if (response.ok) {
           const userDataFromServer = await response.json();
@@ -254,7 +251,7 @@
 
       try {
         if (isActive) {
-          await fetch(`${API_BASE}/api/favorites`, {
+          await fetch(`${API_BASE_URL}/favorites`, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, provider, product_id: productId })
@@ -262,7 +259,7 @@
           btn.classList.remove('active');
           btn.textContent = '☆';
         } else {
-          await fetch(`${API_BASE}/api/favorites`, {
+          await fetch(`${API_BASE_URL}/favorites`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, provider, product_id: productId })
@@ -288,7 +285,7 @@
       if (!btn || !productId || !user?.email || !user?.provider) return;
 
       try {
-        const res = await fetch(`${API_BASE}/api/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
+        const res = await fetch(`${API_BASE_URL}/favorites?email=${encodeURIComponent(user.email)}&provider=${encodeURIComponent(user.provider)}`);
         const favorites = await res.json();
         if (!Array.isArray(favorites)) return;
         const isFavorite = favorites.some(item => item.product_id === productId);

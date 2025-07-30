@@ -47,6 +47,9 @@
   </div>
 
   <script>
+    // API 기본 URL 전역변수
+    const API_BASE_URL = 'http://192.168.0.4:8000/api';
+    
     // ==================== 페이지 초기화 ====================
     // 페이지 로드 시 로그인 상태 확인
     document.addEventListener('DOMContentLoaded', function() {
@@ -134,7 +137,7 @@
         // 서버에 로그아웃 요청 (페이지 이동 후 백그라운드에서 처리)
         if (user) {
           setTimeout(() => {
-      fetch('http://192.168.0.4:8000/api/logout', {
+      fetch(`${API_BASE_URL}/logout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

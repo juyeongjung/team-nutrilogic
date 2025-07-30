@@ -60,10 +60,13 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://developers.kakao.com/sdk/js/kakao.js"></script>
   <script type="text/javascript">
+    // API 기본 URL 전역변수
+    const API_BASE_URL = 'http://192.168.0.4:8000/api';
+    
     // 뒤로가기 함수
     function goBack() {
       // 이전 페이지가 있으면 뒤로가기, 없으면 메인 페이지로
-      if (document.referrer && document.referrer.includes('192.168.0.4')) {
+      if (document.referrer && document.referrer.includes(window.location.hostname)) {
         window.history.back();
       } else {
         window.location.href = 'index.html';
@@ -97,18 +100,26 @@
               
               // 서버에 사용자 정보 저장
               try {
-                const response = await fetch('http://192.168.0.4:8000/api/users', {
+                const response = await fetch(`${API_BASE_URL}/users`, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify(userData)
                 });
                 
+                if (!response.ok) {
+                  console.error('서버 저장 실패:', response.status, response.statusText);
+                  throw new Error('서버 저장 실패');
+                }
+                
                 const result = await response.json();
+                console.log('서버 저장 성공');
                 
                 // 서버에서 사용자 데이터와 즐겨찾기 불러오기
                 await loadUserDataFromServer(user.email);
               } catch (error) {
                 console.error('서버 저장 오류:', error);
+                alert('서버 연결에 실패했습니다. 다시 시도해주세요.');
+                return;
               }
 
               // 부족한 정보가 있는지 확인
@@ -223,18 +234,30 @@
 
                 // 서버에 사용자 정보 저장
                 try {
-                  await fetch('http://192.168.0.4:8000/api/users', {
+                  const response = await fetch(`${API_BASE_URL}/users`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(userData)
                   });
+                  
+                  if (!response.ok) {
+                    console.error('서버 저장 실패:', response.status, response.statusText);
+                    throw new Error('서버 저장 실패');
+                  }
+                  
+                  console.log('서버 저장 성공');
                 } catch (error) {
                   console.error('서버 저장 오류:', error);
+                  alert('서버 연결에 실패했습니다. 다시 시도해주세요.');
+                  // 버튼 복원
+                  kakaoBtn.disabled = false;
+                  kakaoBtn.textContent = '카카오 계정으로 시작';
+                  return;
                 }
 
                   // DB에서 사용자 정보 받아와서 누락 체크
                   try {
-                    const userResponse = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(email)}/kakao`);
+                    const userResponse = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(email)}/kakao`);
                     if (userResponse.ok) {
                       const userDataFromDB = await userResponse.json();
                       console.log('DB에서 받아온 사용자 정보:', userDataFromDB);
@@ -399,18 +422,27 @@
 
                     // 서버에 사용자 정보 저장
                     try {
-                      await fetch('http://192.168.0.4:8000/api/users', {
+                      const response = await fetch(`${API_BASE_URL}/users`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(userData)
                       });
+                      
+                      if (!response.ok) {
+                        console.error('서버 저장 실패:', response.status, response.statusText);
+                        throw new Error('서버 저장 실패');
+                      }
+                      
+                      console.log('서버 저장 성공');
                     } catch (error) {
                       console.error('서버 저장 오류:', error);
+                      alert('서버 연결에 실패했습니다. 다시 시도해주세요.');
+                      return;
                     }
 
                     // DB에서 사용자 정보 받아와서 누락 체크
                     try {
-                      const userResponse = await fetch(`http://192.168.0.4:8000/api/users/${encodeURIComponent(email)}/naver`);
+                      const userResponse = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(email)}/naver`);
                       if (userResponse.ok) {
                         const userDataFromDB = await userResponse.json();
                         console.log('DB에서 받아온 사용자 정보:', userDataFromDB);
