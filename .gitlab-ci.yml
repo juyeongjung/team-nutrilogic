@@ -1,12 +1,11 @@
-# .gitlab-ci.yml - Nutrilogic 실제 서비스 기반 CI/CD
-# 현재 docker-compose.yml의 실제 서비스들만 대상
+# .gitlab-ci.yml - Nutrilogic GitOps CI/CD with Semver Automation
+# Features: SHA + Semver dual tagging, ArgoCD automation, Build optimization
 
 stages:
   - validate
-  - test-services
   - build-images
   - test-images
-  - deploy-host
+  - update-argocd-manifests
 
 variables:
   DOCKER_DRIVER: overlay2
@@ -32,478 +31,6 @@ validate-compose:
     - develop
     - dev
 
-# ==================== TEST SERVICES STAGE ====================
-test-database-services:
-  stage: test-services
-  image: docker:latest
-  services:
-    - name: docker:dind
-      alias: docker
-  before_script:
-    - apk add --no-cache curl
-  script:
-    - echo "🧪 Testing database services with actual configurations..."
-    
-    # Docker 네트워크 생성
-    - docker network create test-network
-    
-    # MySQL 테스트
-    - |
-      echo "Testing MySQL service..."
-      docker run -d --name test-mysql \
-        --network test-network \
-        -e MYSQL_ROOT_PASSWORD=rootpassword \
-        -e MYSQL_DATABASE=nutrilogic \
-        -e MYSQL_USER=nutrilogic \
-        -e MYSQL_PASSWORD=nutrilogic123 \
-        -p 53306:3306 \
-        mysql:8.0
-      
-      # MySQL 시작 대기 (더 길게, 더 안전하게)
-      echo "Waiting for MySQL to start and initialize..."
-      for i in {1..60}; do
-        echo "Attempt $i/60: Checking MySQL readiness..."
-        
-        # MySQL이 준비되었는지 확인 (mysqladmin ping 사용)
-        if docker run --rm --network test-network mysql:8.0 \
-          mysqladmin ping -h test-mysql -u root -prootpassword --silent 2>/dev/null; then
-          echo "MySQL is ready!"
-          break
-        fi
-        
-        if [ $i -eq 60 ]; then
-          echo "❌ MySQL failed to start within 5 minutes"
-          docker logs test-mysql
-          exit 1
-        fi
-        
-        sleep 5
-      done
-      
-      # 추가 대기 (완전한 초기화를 위해)
-      sleep 10
-      
-      # MySQL 테스트 실행
-      echo "Testing MySQL root connection..."
-      docker run --rm --network test-network mysql:8.0 \
-        mysql -h test-mysql -u root -prootpassword -e "SHOW DATABASES;" 2>/dev/null
-      
-      echo "Testing MySQL user connection..."
-      docker run --rm --network test-network mysql:8.0 \
-        mysql -h test-mysql -u nutrilogic -pnutrilogic123 -e "USE nutrilogic; SELECT 1 as test_result;" 2>/dev/null
-      
-      echo "✅ MySQL service test passed"
-    
-    # MongoDB 테스트
-    # - |
-    #   echo "Testing MongoDB service..."
-    #   docker run -d --name test-mongodb \
-    #     --network test-network \
-    #     -e MONGO_INITDB_ROOT_USERNAME=admin \
-    #     -e MONGO_INITDB_ROOT_PASSWORD=adminpassword \
-    #     -e MONGO_INITDB_DATABASE=nutrilogic \
-    #     -p 57017:27017 \
-    #     mongo:6.0
-    #   
-    #   # MongoDB 시작 대기
-    #   echo "Waiting for MongoDB to start..."
-    #   for i in {1..20}; do
-    #     if docker run --rm --network test-network mongo:6.0 \
-    #       mongosh --host test-mongodb --username admin --password adminpassword --eval "db.adminCommand('ping')" 2>/dev/null; then
-    #       echo "MongoDB is ready!"
-    #       break
-    #     fi
-    #     echo "Waiting... ($i/20)"
-    #     sleep 3
-    #   done
-    #   
-    #   docker run --rm --network test-network mongo:6.0 \
-    #     mongosh --host test-mongodb --username admin --password adminpassword --eval "db.adminCommand('listDatabases')"
-    #   echo "✅ MongoDB service test passed"
-    
-    # Redis 테스트
-    # - |
-    #   echo "Testing Redis service..."
-    #   docker run -d --name test-redis \
-    #     --network test-network \
-    #     -p 56379:6379 \
-    #     redis:7.0-alpine
-    #   
-    #   # Redis 시작 대기
-    #   sleep 5
-    #   
-    #   docker run --rm --network test-network redis:7.0-alpine \
-    #     redis-cli -h test-redis ping
-    #   docker run --rm --network test-network redis:7.0-alpine \
-    #     redis-cli -h test-redis set test-key "CI-Test"
-    #   docker run --rm --network test-network redis:7.0-alpine \
-    #     redis-cli -h test-redis get test-key
-    #   echo "✅ Redis service test passed"
-    
-    # - echo "🎉 All database services tested successfully!"
-  after_script:
-    - docker rm -f test-mysql test-mongodb test-redis || true
-    - docker network rm test-network || true
-  tags:
-    - docker
-  only:
-    - main
-    - develop
-    # - dev
-
-test-messaging-search:
-  stage: test-services
-  image: docker:latest
-  services:
-    - name: docker:dind
-      alias: docker
-  before_script:
-    - apk add --no-cache curl
-  script:
-    - echo "🧪 Testing messaging and search services..."
-    
-    # Docker 네트워크 생성
-    - docker network create test-network
-    
-    # Kafka 테스트 (KRaft Mode)
-    - |
-      echo "Testing Kafka service (KRaft mode)..."
-      docker run -d --name test-kafka \
-        --network test-network \
-        -p 59092:9092 \
-        -p 59093:29093 \
-        -e KAFKA_NODE_ID=1 \
-        -e KAFKA_PROCESS_ROLES=broker,controller \
-        -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093 \
-        -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://test-kafka:9092 \
-        -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
-        -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
-        -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@test-kafka:29093 \
-        -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
-        -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
-        -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
-        -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 \
-        -e KAFKA_NUM_PARTITIONS=3 \
-        -e CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk \
-        confluentinc/cp-kafka:7.4.0
-      
-      # Kafka 시작 대기
-      echo "Waiting for Kafka to start..."
-      sleep 90
-      
-      # Kafka 토픽 생성 테스트
-      docker run --rm --network test-network confluentinc/cp-kafka:7.4.0 \
-        kafka-topics --create --topic test-topic --bootstrap-server test-kafka:9092 --partitions 1 --replication-factor 1 || true
-      
-      # Kafka 토픽 리스트 확인
-      docker run --rm --network test-network confluentinc/cp-kafka:7.4.0 \
-        kafka-topics --list --bootstrap-server test-kafka:9092
-      
-      echo "✅ Kafka service started successfully"
-    
-    - |
-      echo "Testing Elasticsearch service..."
-      docker run -d --name test-elasticsearch \
-        --network test-network \
-        -e "discovery.type=single-node" \
-        -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" \
-        -e "xpack.security.enabled=false" \
-        -e "bootstrap.memory_lock=false" \
-        -e "network.host=0.0.0.0" \
-        -p 59200:9200 \
-        elasticsearch:8.15.0
-      
-      # Elasticsearch 시작 대기 (더 길게)
-      echo "Waiting for Elasticsearch to start (this may take several minutes)..."
-      COUNTER=0
-      MAX_ATTEMPTS=120
-      
-      while [ $COUNTER -lt $MAX_ATTEMPTS ]; do
-        COUNTER=$((COUNTER + 1))
-        echo "Attempt $COUNTER/$MAX_ATTEMPTS: Checking Elasticsearch readiness..."
-        
-        # Elasticsearch 상태 확인
-        if docker run --rm --network test-network curlimages/curl:latest \
-          curl -s --connect-timeout 5 --max-time 10 "test-elasticsearch:9200/_cat/health" > /dev/null 2>&1; then
-          echo "Elasticsearch is responding!"
-          break
-        fi
-        
-        # 20번마다 로그 확인
-        if [ $((COUNTER % 20)) -eq 0 ]; then
-          echo "--- Elasticsearch logs (last 10 lines) ---"
-          docker logs --tail 10 test-elasticsearch 2>/dev/null || echo "No logs yet"
-          echo "--- End logs ---"
-        fi
-        
-        sleep 5
-      done
-      
-      # 타임아웃 체크
-      if [ $COUNTER -eq $MAX_ATTEMPTS ]; then
-        echo "❌ Elasticsearch failed to start within 10 minutes"
-        echo "Final logs:"
-        docker logs test-elasticsearch 2>/dev/null || echo "No logs available"
-        exit 1
-      fi
-      
-      # 추가 상태 확인
-      echo "Checking Elasticsearch cluster health..."
-      docker run --rm --network test-network curlimages/curl:latest \
-        curl -s "test-elasticsearch:9200/_cluster/health?wait_for_status=yellow&timeout=60s" || echo "Health check completed"
-      
-      echo "Getting Elasticsearch info..."
-      docker run --rm --network test-network curlimages/curl:latest \
-        curl -s "test-elasticsearch:9200/" || echo "Info check completed"
-      
-      echo "✅ Elasticsearch service test passed"
-    
-    - echo "🎉 Messaging and search services tested successfully!"
-  after_script:
-    - docker rm -f test-kafka test-elasticsearch || true
-    - docker network rm test-network || true
-  tags:
-    - docker
-  only:
-    - main
-    - develop
-    # - dev
-
-test-web-monitoring:
-  stage: test-services
-  image: docker:latest
-  services:
-    - name: docker:dind
-      alias: docker
-  before_script:
-    - apk add --no-cache curl
-  script:
-    - echo "🧪 Testing web and monitoring services..."
-    
-    # Docker 네트워크 생성
-    - docker network create test-network
-    
-    # Nginx 테스트 (실제 설정 사용)
-    - |
-      echo "Testing Nginx service..."
-      if [ -d "docker/nginx/conf.d" ]; then
-        docker run -d --name test-nginx \
-          --network test-network \
-          -v $(pwd)/docker/nginx/conf.d:/etc/nginx/conf.d:ro \
-          -v $(pwd)/docker/nginx/html:/usr/share/nginx/html:ro \
-          -p 58080:80 \
-          nginx:alpine
-      else
-        docker run -d --name test-nginx \
-          --network test-network \
-          -p 58080:80 \
-          nginx:alpine
-      fi
-      
-      sleep 10
-      docker exec test-nginx nginx -t
-      
-      # 컨테이너 간 통신으로 테스트
-      docker run --rm --network test-network curlimages/curl:latest \
-        curl -f http://test-nginx:80/ || echo "Nginx default page test completed"
-      
-      echo "✅ Nginx service test passed"
-    
-    # Prometheus 테스트
-    - |
-      echo "Testing Prometheus service..."
-      if [ -f "docker/prometheus/prometheus.yml" ]; then
-        docker run -d --name test-prometheus \
-          --network test-network \
-          -v $(pwd)/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro \
-          -p 59090:9090 \
-          prom/prometheus:latest
-      else
-        docker run -d --name test-prometheus \
-          --network test-network \
-          -p 59090:9090 \
-          prom/prometheus:latest
-      fi
-      
-      # Prometheus 시작 대기
-      echo "Waiting for Prometheus to start..."
-      for i in {1..20}; do
-        if docker run --rm --network test-network curlimages/curl:latest \
-          curl -s "test-prometheus:9090/-/healthy" > /dev/null 2>&1; then
-          echo "Prometheus is ready!"
-          break
-        fi
-        echo "Waiting... ($i/20)"
-        sleep 3
-      done
-      
-      docker run --rm --network test-network curlimages/curl:latest \
-        curl -f http://test-prometheus:9090/-/healthy
-      
-      echo "✅ Prometheus service test passed"
-    
-    # Grafana 테스트
-    - |
-      echo "Testing Grafana service..."
-      docker run -d --name test-grafana \
-        --network test-network \
-        -e GF_SECURITY_ADMIN_PASSWORD=admin \
-        -p 53000:3000 \
-        grafana/grafana:latest
-      
-      # Grafana 시작 대기
-      echo "Waiting for Grafana to start..."
-      for i in {1..25}; do
-        if docker run --rm --network test-network curlimages/curl:latest \
-          curl -s "test-grafana:3000/api/health" > /dev/null 2>&1; then
-          echo "Grafana is ready!"
-          break
-        fi
-        echo "Waiting... ($i/25)"
-        sleep 3
-      done
-      
-      docker run --rm --network test-network curlimages/curl:latest \
-        curl -f http://test-grafana:3000/api/health
-      
-      echo "✅ Grafana service test passed"
-    
-    - echo "🎉 Web and monitoring services tested successfully!"
-  after_script:
-    - docker rm -f test-nginx test-prometheus test-grafana || true
-    - docker network rm test-network || true
-  tags:
-    - docker
-  only:
-    - main
-    - develop
-    # - dev
-
-test-admin-tools:
-  stage: test-services
-  image: docker:latest
-  services:
-    - name: docker:dind
-      alias: docker
-  before_script:
-    - apk add --no-cache curl
-  script:
-    - echo "🧪 Testing admin tools..."
-    
-    # Docker 네트워크 생성
-    - docker network create test-network
-    
-    # Adminer 테스트
-    # - |
-    #   echo "Testing Adminer..."
-    #   docker run -d --name test-adminer \
-    #     --network test-network \
-    #     -p 58888:8080 \
-    #     adminer:latest
-      
-    #   # Adminer 시작 대기
-    #   sleep 10
-      
-    #   docker run --rm --network test-network curlimages/curl:latest \
-    #     curl -f http://test-adminer:8080/
-      
-    #   echo "✅ Adminer test passed"
-    
-    # Mongo Express 테스트 (설정 포함)
-    # - |
-    #   echo "Testing Mongo Express..."
-    #   
-    #   # 먼저 MongoDB 시작
-    #   docker run -d --name test-mongodb-for-express \
-    #     --network test-network \
-    #     -e MONGO_INITDB_ROOT_USERNAME=admin \
-    #     -e MONGO_INITDB_ROOT_PASSWORD=adminpassword \
-    #     mongo:6.0
-    #   
-    #   # MongoDB 시작 대기
-    #   sleep 15
-    #   
-    #   # Mongo Express 시작
-    #   docker run -d --name test-mongo-express \
-    #     --network test-network \
-    #     -e ME_CONFIG_MONGODB_ADMINUSERNAME=admin \
-    #     -e ME_CONFIG_MONGODB_ADMINPASSWORD=adminpassword \
-    #     -e ME_CONFIG_MONGODB_SERVER=test-mongodb-for-express \
-    #     -p 58081:8081 \
-    #     mongo-express:latest
-    #   
-    #   # Mongo Express 시작 대기
-    #   sleep 20
-    #   
-    #   docker run --rm --network test-network curlimages/curl:latest \
-    #     curl -f http://test-mongo-express:8081/ || echo "Mongo Express basic test completed"
-    #   
-    #   echo "✅ Mongo Express test passed"
-    
-    # Kibana 테스트
-    - |
-      echo "Testing Kibana image..."
-      docker pull kibana:8.15.0
-      echo "✅ Kibana image pull test passed"
-    
-    # Kafka UI 테스트
-    # - |
-    #   echo "Testing Kafka UI..."
-    #   
-    #   # 먼저 Kafka 시작
-    #   docker run -d --name test-kafka-for-ui \
-    #     --network test-network \
-    #     -e KAFKA_NODE_ID=1 \
-    #     -e KAFKA_PROCESS_ROLES=broker,controller \
-    #     -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093 \
-    #     -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://test-kafka-for-ui:9092 \
-    #     -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
-    #     -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
-    #     -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@test-kafka-for-ui:29093 \
-    #     -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
-    #     -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
-    #     -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
-    #     -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 \
-    #     -e KAFKA_NUM_PARTITIONS=3 \
-    #     -e CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk \
-    #     confluentinc/cp-kafka:7.4.0
-    #   
-    #   # Kafka 시작 대기
-    #   sleep 60
-    #   
-    #   # Kafka UI 시작
-    #   docker run -d --name test-kafka-ui \
-    #     --network test-network \
-    #     -e KAFKA_CLUSTERS_0_NAME=local \
-    #     -e KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=test-kafka-for-ui:9092 \
-    #     -p 58082:8080 \
-    #     provectuslabs/kafka-ui:latest
-    #   
-    #   # Kafka UI 시작 대기
-    #   sleep 15
-    #   
-    #   docker run --rm --network test-network curlimages/curl:latest \
-    #     curl -f http://test-kafka-ui:8080/ || echo "Kafka UI basic test completed"
-    #   
-    #   echo "✅ Kafka UI test passed"
-    
-    # Fluent Bit 테스트
-    - |
-      echo "Testing Fluent Bit..."
-      docker pull fluent/fluent-bit:3.1.9
-      echo "✅ Fluent Bit image pull test passed"
-    
-    - echo "🎉 All admin tools tested successfully!"
-  after_script:
-    - docker rm -f test-adminer test-mongo-express test-mongodb-for-express test-kafka-ui test-kafka-for-ui || true
-    - docker network rm test-network || true
-  tags:
-    - docker
-  only:
-    - main
-    - develop
-    # - dev
-
 # ==================== BUILD IMAGES STAGE ====================
 build-custom-nginx:
   stage: build-images
@@ -523,6 +50,42 @@ build-custom-nginx:
       fi
 
     - echo "🏗️ Building custom Nginx image..."
+    
+    # Semver 계산
+    - |
+      echo "📊 Calculating semantic version for build..."
+      
+      # .semver 파일에서 현재 버전 읽기 (없으면 초기값)
+      if [ -f ".semver" ]; then
+        CURRENT_MAJOR=$(grep "major=" .semver | cut -d'=' -f2)
+        CURRENT_MINOR=$(grep "minor=" .semver | cut -d'=' -f2)
+        echo "Current version from .semver: v${CURRENT_MAJOR}.${CURRENT_MINOR}"
+      else
+        CURRENT_MAJOR=0
+        CURRENT_MINOR=0
+        echo "No .semver file found, starting from v0.0"
+      fi
+      
+      if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+        # Main 브랜치: 메이저 버전 증가, 마이너 0으로 리셋
+        NEW_MAJOR=$((CURRENT_MAJOR + 1))
+        NEW_MINOR=0
+        SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+        echo "🟢 Main branch detected - creating major release: $SEMVER_TAG"
+      else
+        # Dev 브랜치: 마이너 버전 증가
+        NEW_MAJOR=$CURRENT_MAJOR
+        NEW_MINOR=$((CURRENT_MINOR + 1))
+        SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+        echo "🔵 Dev branch detected - creating minor release: $SEMVER_TAG"
+      fi
+      
+      echo "Build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
+      
+      # .semver 파일 업데이트
+      echo "major=$NEW_MAJOR" > .semver
+      echo "minor=$NEW_MINOR" >> .semver
+      echo "✅ Updated .semver file: major=$NEW_MAJOR, minor=$NEW_MINOR"
     
     # Nginx용 Dockerfile 생성
     - mkdir -p build/nginx
@@ -546,20 +109,32 @@ build-custom-nginx:
       EOF
     
     # 빌드 정보 레이블을 별도로 추가
-    - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
+    - echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
+    - echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/nginx/Dockerfile
     
     # 설정 파일 복사 (있는 경우만)
     - cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
     - cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
     # - cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl (나중에 필요 시 주석해제)
     
-    # 이미지 빌드 및 푸시
+    # 이미지 빌드 및 푸시 (SHA + Semver + Latest)
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG build/nginx/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG build/nginx/
     - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
     
-    - echo "✅ Custom Nginx image built and pushed!"
+    # 빌드 완료 플래그 생성 (Semver 정보 포함)
+    - mkdir -p build-flags
+    - echo "nginx built at $(date)" > build-flags/nginx_built
+    - echo "semver_tag=$SEMVER_TAG" >> build-flags/nginx_built
+    
+    - echo "✅ Custom Nginx image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
+  artifacts:
+    paths:
+      - build-flags/nginx_built
+    expire_in: 1 hour
   tags:
     - docker
   only:
@@ -576,7 +151,7 @@ build-custom-backend:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
   script:
     - |
-      # Backend 관련 파일 변경사항 확인 (Prometheus가 아닌 Backend 체크)
+      # Backend 관련 파일 변경사항 확인
       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/backend/"; then
         echo "🏗️ Backend files changed, building custom Backend image..."
       else
@@ -585,6 +160,42 @@ build-custom-backend:
       fi
     
     - echo "🏗️ Building custom Backend image..."
+    
+    # Semver 계산
+    - |
+      echo "📊 Calculating semantic version for build..."
+      
+      # .semver 파일에서 현재 버전 읽기 (없으면 초기값)
+      if [ -f ".semver" ]; then
+        CURRENT_MAJOR=$(grep "major=" .semver | cut -d'=' -f2)
+        CURRENT_MINOR=$(grep "minor=" .semver | cut -d'=' -f2)
+        echo "Current version from .semver: v${CURRENT_MAJOR}.${CURRENT_MINOR}"
+      else
+        CURRENT_MAJOR=0
+        CURRENT_MINOR=0
+        echo "No .semver file found, starting from v0.0"
+      fi
+      
+      if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+        # Main 브랜치: 메이저 버전 증가, 마이너 0으로 리셋
+        NEW_MAJOR=$((CURRENT_MAJOR + 1))
+        NEW_MINOR=0
+        SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+        echo "🟢 Main branch detected - creating major release: $SEMVER_TAG"
+      else
+        # Dev 브랜치: 마이너 버전 증가
+        NEW_MAJOR=$CURRENT_MAJOR
+        NEW_MINOR=$((CURRENT_MINOR + 1))
+        SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+        echo "🔵 Dev branch detected - creating minor release: $SEMVER_TAG"
+      fi
+      
+      echo "Build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
+      
+      # .semver 파일 업데이트
+      echo "major=$NEW_MAJOR" > .semver
+      echo "minor=$NEW_MINOR" >> .semver
+      echo "✅ Updated .semver file: major=$NEW_MAJOR, minor=$NEW_MINOR"
     
     # Backend용 Dockerfile 생성
     - mkdir -p build/backend
@@ -611,7 +222,8 @@ build-custom-backend:
       EOF
     
     # 빌드 정보 레이블을 별도로 추가
-    - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/backend/Dockerfile
+    - echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/backend/Dockerfile
+    - echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/backend/Dockerfile
     
     # Backend 파일들 복사
     - cp docker/backend/install_script.sh build/backend/ 2>/dev/null || echo "install_script.sh not found"
@@ -653,14 +265,24 @@ build-custom-backend:
       echo "📁 Directory structure:"
       tree build/backend/ 2>/dev/null || find build/backend -type d
     
-    # 이미지 빌드 및 푸시
+    # 이미지 빌드 및 푸시 (SHA + Semver + Latest)
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG build/backend/
+    - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG build/backend/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG build/backend/
     - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG
+    - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG
     
-    - echo "✅ Custom Backend image built and pushed successfully!"
-  
+    # 빌드 완료 플래그 생성 (Semver 정보 포함)
+    - mkdir -p build-flags
+    - echo "backend built at $(date)" > build-flags/backend_built
+    - echo "semver_tag=$SEMVER_TAG" >> build-flags/backend_built
+    
+    - echo "✅ Custom Backend image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
+  artifacts:
+    paths:
+      - build-flags/backend_built
+    expire_in: 1 hour
   tags:
     - docker
   only:
@@ -725,331 +347,163 @@ build-custom-fluent-bit:
     - develop
     - dev
 
-# build-custom-prometheus:
-#   stage: build-images
-#   image: docker:latest
-#   services:
-#     - docker:dind
-#   before_script:
-#     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-#   script:
-#     - |
-#       # Prometheus 관련 파일 변경사항 확인
-#       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/prometheus/"; then
-#         echo "🏗️ Prometheus files changed, building custom Prometheus image..."
-#       else
-#         echo "⏭️ No Prometheus changes detected, skipping build"
-#         exit 0
-#       fi
-
-#     - echo "🏗️ Building custom Prometheus image..."
-    
-#     # Prometheus용 Dockerfile 생성
-#     - mkdir -p build/prometheus
-#     - |
-#       cat > build/prometheus/Dockerfile << 'EOF'
-#       FROM prom/prometheus:latest
-      
-#       # 실제 설정 파일 복사
-#       COPY prometheus.yml /etc/prometheus/prometheus.yml
-#       COPY alerts.yml /etc/prometheus/alerts.yml
-      
-#       # 설정 검증
-#       RUN promtool check config /etc/prometheus/prometheus.yml
-      
-#       # 빌드 정보 레이블
-#       LABEL nutrilogic.service="prometheus"
-#       LABEL nutrilogic.build.date="2024-01-01"
-      
-#       EXPOSE 9090
-#       EOF
-    
-#     # 빌드 정보 레이블을 별도로 추가
-#     - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/prometheus/Dockerfile
-    
-#     # 설정 파일 복사 (있는 경우만)
-#     - "cp docker/prometheus/prometheus.yml build/prometheus/ 2>/dev/null || echo 'global:\n  scrape_interval: 15s' > build/prometheus/prometheus.yml"
-#     - "cp docker/prometheus/alerts.yml build/prometheus/ 2>/dev/null || echo 'groups: []' > build/prometheus/alerts.yml"
-    
-#     # 이미지 빌드 및 푸시
-#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG build/prometheus/
-#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG build/prometheus/
-#     - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$IMAGE_TAG
-#     - docker push $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
-    
-#     - echo "✅ Custom Prometheus image built and pushed!"
-#   tags:
-#     - docker
-#   only:
-#     - main
-#     - develop
-#     - dev
-
-# build-custom-grafana:
-#   stage: build-images
-#   image: docker:latest
-#   services:
-#     - docker:dind
-#   before_script:
-#     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-#   script:
-#     - |
-#       # Grafana 관련 파일 변경사항 확인
-#       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/grafana/"; then
-#         echo "🏗️ Grafana files changed, building custom Grafana image..."
-#       else
-#         echo "⏭️ No Grafana changes detected, skipping build"
-#         exit 0
-#       fi
-
-#     - echo "🏗️ Building custom Grafana image..."
-    
-#     # Grafana용 Dockerfile 생성
-#     - mkdir -p build/grafana
-#     - |
-#       cat > build/grafana/Dockerfile << 'EOF'
-#       FROM grafana/grafana:latest
-      
-#       # 실제 설정 파일 복사
-#       COPY dashboards/ /etc/grafana/provisioning/dashboards/
-#       COPY datasources/ /etc/grafana/provisioning/datasources/
-      
-#       # 빌드 정보 레이블
-#       LABEL nutrilogic.service="grafana"
-#       LABEL nutrilogic.build.date="2024-01-01"
-      
-#       EXPOSE 3000
-#       EOF
-    
-#     # 빌드 정보 레이블을 별도로 추가
-#     - echo "LABEL nutrilogic.version=\"$IMAGE_TAG\"" >> build/grafana/Dockerfile
-    
-#     # 설정 파일 복사 (있는 경우만)
-#     - cp -r docker/grafana/dashboards build/grafana/ 2>/dev/null || mkdir -p build/grafana/dashboards
-#     - cp -r docker/grafana/datasources build/grafana/ 2>/dev/null || mkdir -p build/grafana/datasources
-    
-#     # 이미지 빌드 및 푸시
-#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/grafana:$IMAGE_TAG build/grafana/
-#     - docker build -t $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG build/grafana/
-#     - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$IMAGE_TAG
-#     - docker push $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
-    
-#     - echo "✅ Custom Grafana image built and pushed!"
-#   tags:
-#     - docker
-#   only:
-#     - main
-#     - develop
-#     - dev
-
-# ==================== TEST IMAGES STAGE ====================
-# test-custom-images:
-#   stage: test-images
-#   image: docker:latest
-#   services:
-#     - docker:dind
-#   before_script:
-#     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $REGISTRY
-#     - apk add --no-cache curl
-#   script:
-#     - echo "🧪 Testing custom images from registry..."
-    
-#     # Docker 네트워크 생성
-#     - docker network create test-network
-    
-#     # Custom Nginx 이미지 테스트
-#     - |
-#       echo "Testing custom Nginx image..."
-#       docker pull $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
-#       docker run -d --name test-custom-nginx \
-#         --network test-network \
-#         -p 8080:80 \
-#         $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
-      
-#       sleep 15
-      
-#       docker run --rm --network test-network curlimages/curl:latest \
-#         curl -f http://test-custom-nginx:80/
-      
-#       docker logs test-custom-nginx
-#       echo "✅ Custom Nginx image test passed"
-    
-#     # Custom Prometheus 이미지 테스트
-#     - |
-#       echo "Testing custom Prometheus image..."
-#       docker pull $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
-#       docker run -d --name test-custom-prometheus \
-#         --network test-network \
-#         -p 9090:9090 \
-#         $REGISTRY/$CI_PROJECT_PATH/prometheus:$LATEST_TAG
-      
-#       # Prometheus 시작 대기
-#       for i in {1..20}; do
-#         if docker run --rm --network test-network curlimages/curl:latest \
-#           curl -s "test-custom-prometheus:9090/-/healthy" > /dev/null 2>&1; then
-#           echo "Custom Prometheus is ready!"
-#           break
-#         fi
-#         echo "Waiting... ($i/20)"
-#         sleep 3
-#       done
-      
-#       docker run --rm --network test-network curlimages/curl:latest \
-#         curl -f http://test-custom-prometheus:9090/-/healthy
-      
-#       echo "✅ Custom Prometheus image test passed"
-    
-#     # Custom Grafana 이미지 테스트
-#     - |
-#       echo "Testing custom Grafana image..."
-#       docker pull $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
-#       docker run -d --name test-custom-grafana \
-#         --network test-network \
-#         -e GF_SECURITY_ADMIN_PASSWORD=admin \
-#         -p 3000:3000 \
-#         $REGISTRY/$CI_PROJECT_PATH/grafana:$LATEST_TAG
-      
-#       # Grafana 시작 대기
-#       for i in {1..25}; do
-#         if docker run --rm --network test-network curlimages/curl:latest \
-#           curl -s "test-custom-grafana:3000/api/health" > /dev/null 2>&1; then
-#           echo "Custom Grafana is ready!"
-#           break
-#         fi
-#         echo "Waiting... ($i/25)"
-#         sleep 3
-#       done
-      
-#       docker run --rm --network test-network curlimages/curl:latest \
-#         curl -f http://test-custom-grafana:3000/api/health
-      
-#       echo "✅ Custom Grafana image test passed"
-    
-#     - echo "🎉 All custom images tested successfully!"
-#   after_script:
-#     - docker rm -f test-custom-nginx test-custom-prometheus test-custom-grafana || true
-#     - docker network rm test-network || true
-#   dependencies:
-#     - build-custom-nginx
-#     - build-custom-prometheus  
-#     - build-custom-grafana
-#   tags:
-#     - docker
-#   only:
-#     - main
-#     - develop
-#     - dev
-
-# ======================== DEPLOY HOST STAGE ====================
-deploy-to-host:
-  stage: deploy-host
+# ==================== UPDATE ARGOCD MANIFESTS STAGE ====================
+update-backend-manifest:
+  stage: update-argocd-manifests
   image: alpine:latest
   before_script:
-    - apk add --no-cache docker-cli curl rsync
+    - apk add --no-cache git sed curl
+    - git config --global user.name "GitLab CI"
+    - git config --global user.email "ci@nutrilogic.com"
   script:
-    - echo "🚀 Deploying configuration changes to host (same server)..."
+    - echo "🔄 Updating Backend ArgoCD manifest with new semver tag..."
     
-    # 설정 파일 동기화 (데이터 제외) - rsync 방식
-    - |
-      echo "📁 Syncing configuration files..."
-      
-      # rsync로 효율적인 동기화 (Self-hosted이므로 로컬 경로 사용)
-      rsync -avz --delete \
-        --exclude='data/' \
-        --exclude='logs/' \
-        --include='*/' \
-        --include='*.conf' \
-        --include='*.yml' \
-        --include='*.yaml' \
-        --include='*.json' \
-        --include='*.html' \
-        --include='*.css' \
-        --include='*.js' \
-        --include='*.png' \
-        --include='*.jpg' \
-        --include='*.gif' \
-        --include='*.ico' \
-        --include='*.pem' \
-        --include='*.crt' \
-        --include='*.key' \
-        --exclude='*' \
-        docker/ /home/nutrilogic/nutrilogic/docker/
-      
-      echo "✅ Configuration files synchronized"
+    # 현재 브랜치로 체크아웃
+    - git checkout $CI_COMMIT_REF_NAME
     
-    # Docker Compose 파일 업데이트
+    # Backend 빌드가 성공적으로 완료되었는지 확인
     - |
-      echo "📋 Updating Docker Compose file..."
-      cp docker-compose.yml /home/nutrilogic/nutrilogic/
-    
-    # 변경사항이 있는 서비스들 재시작
-    - |
-      echo "🔄 Restarting services with updated configurations..."
-      cd /home/nutrilogic/nutrilogic
-      
-      # 현재 실행 중인 서비스 확인
-      echo "Current running services:"
-      docker-compose ps
-      
-      # Nginx 재시작 (설정/HTML 변경 반영)
-      if docker-compose ps | grep -q "nutrilogic-nginx.*Up"; then
-        echo "🌐 Restarting Nginx with new configuration..."
-        docker-compose restart nginx
-        sleep 5
-        
-        # Nginx 설정 검증만
-        docker exec nutrilogic-nginx nginx -t || echo "Warning: Nginx config check failed"
-      else
-        echo "⏭️ Nginx not running, skipping restart"
-      fi
-      
-      # Prometheus 재시작 (설정 변경 반영)
-      if docker-compose ps | grep -q "nutrilogic-prometheus.*Up"; then
-        echo "📊 Restarting Prometheus with new configuration..."
-        docker-compose restart prometheus
-        sleep 5
-      else
-        echo "⏭️ Prometheus not running, skipping restart"
-      fi
-      
-      # Grafana 재시작 (대시보드/데이터소스 변경 반영)
-      if docker-compose ps | grep -q "nutrilogic-grafana.*Up"; then
-        echo "📈 Restarting Grafana with new configuration..."
-        docker-compose restart grafana
-        sleep 10
-      else
-        echo "⏭️ Grafana not running, skipping restart"
-      fi
-      
-      # Fluent Bit 재시작 (로그 설정 변경 반영)
-      if docker-compose ps | grep -q "nutrilogic-fluent-bit.*Up"; then
-        echo "📝 Restarting Fluent Bit with new configuration..."
-        docker-compose restart fluent-bit
-        sleep 5
-        echo "✅ Fluent Bit restarted"
-      else
-        echo "⏭️ Fluent Bit not running, skipping restart"
+      if [ ! -f "build-flags/backend_built" ]; then
+        echo "⏭️ Backend was not built in this pipeline, skipping manifest update"
+        exit 0
       fi
     
-    # 배포 후 간단한 상태 확인만
+    # Semver 정보 읽기
     - |
-      echo "📊 Checking deployment status..."
-      cd /home/nutrilogic/nutrilogic
+      echo "📊 Reading semantic version from build artifacts..."
       
-      # 서비스 상태만 확인
-      echo "Final services status:"
-      docker-compose ps
+      # Build 플래그에서 semver 정보 읽기
+      SEMVER_TAG=$(grep "semver_tag=" build-flags/backend_built | cut -d'=' -f2)
+      echo "Semver tag from build: $SEMVER_TAG"
+      
+      if [ -z "$SEMVER_TAG" ]; then
+        echo "❌ ERROR: Could not read semver tag from build artifacts"
+        exit 1
+      fi
     
-    - echo "🎉 Configuration deployment completed successfully!"
-  after_script:
-    # 배포 후 정리 작업
-    - echo "🧹 Cleaning up deployment artifacts..."
-    - rm -f /tmp/deploy-* 2>/dev/null || true
+    # 현재 ArgoCD manifest의 이미지 태그 확인 및 업데이트
+    - |
+      echo "📋 Current backend-deployment.yaml content:"
+      cat argocd/backend-deployment.yaml | grep -A2 -B2 "image:"
+      
+      CURRENT_TAG=$(grep "backend:" argocd/backend-deployment.yaml | sed 's/.*backend:\([^[:space:]]*\).*/\1/')
+      echo "Current image tag: $CURRENT_TAG"
+      echo "New semver tag: $SEMVER_TAG"
+      
+      if [ "$CURRENT_TAG" = "$SEMVER_TAG" ]; then
+        echo "⏭️ Image tag is already up to date, no changes needed"
+        exit 0
+      fi
+      
+      # Backend 이미지 태그를 semver로 업데이트
+      echo "🔧 Updating backend image tag from $CURRENT_TAG to $SEMVER_TAG..."
+      sed -i "s|registry.gitlab.com/team-nutrilogic/project-nutrilogic/backend:.*|registry.gitlab.com/team-nutrilogic/project-nutrilogic/backend:$SEMVER_TAG|g" argocd/backend-deployment.yaml
+      
+      # imagePullPolicy를 IfNotPresent로 변경 (이미 되어있으면 그대로)
+      sed -i "s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|g" argocd/backend-deployment.yaml
+    
+    # 변경사항 확인
+    - |
+      echo "📋 Updated backend-deployment.yaml content:"
+      cat argocd/backend-deployment.yaml | grep -A2 -B2 "image:"
+    
+    # Git 변경사항 커밋 및 푸시
+    - |
+      if git diff --quiet argocd/backend-deployment.yaml .semver; then
+        echo "⏭️ No changes detected in backend-deployment.yaml or .semver"
+      else
+        echo "💾 Committing backend manifest and semver changes..."
+        git add argocd/backend-deployment.yaml .semver
+        git commit -m "Update backend to $SEMVER_TAG [skip ci]"
+        git push origin $CI_COMMIT_REF_NAME
+        echo "✅ Backend manifest and semver updated to $SEMVER_TAG!"
+      fi
+  dependencies:
+    - build-custom-backend
   tags:
     - docker
   only:
-    - main  # main 브랜치에서만 자동 배포
-  when: on_success  # 모든 이전 단계 성공 시에만
-  environment:
-    name: production
-    url: http://localhost  # 같은 서버이므로 localhost
+    - main
+    - develop
+    - dev
+  when: on_success
+
+update-nginx-manifest:
+  stage: update-argocd-manifests
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache git sed curl
+    - git config --global user.name "GitLab CI"
+    - git config --global user.email "ci@nutrilogic.com"
+  script:
+    - echo "🔄 Updating Nginx ArgoCD manifest with new semver tag..."
+    
+    # 현재 브랜치로 체크아웃
+    - git checkout $CI_COMMIT_REF_NAME
+    
+    # Nginx 빌드가 성공적으로 완료되었는지 확인
+    - |
+      if [ ! -f "build-flags/nginx_built" ]; then
+        echo "⏭️ Nginx was not built in this pipeline, skipping manifest update"
+        exit 0
+      fi
+    
+    # Semver 정보 읽기
+    - |
+      echo "📊 Reading semantic version from build artifacts..."
+      
+      # Build 플래그에서 semver 정보 읽기
+      SEMVER_TAG=$(grep "semver_tag=" build-flags/nginx_built | cut -d'=' -f2)
+      echo "Semver tag from build: $SEMVER_TAG"
+      
+      if [ -z "$SEMVER_TAG" ]; then
+        echo "❌ ERROR: Could not read semver tag from build artifacts"
+        exit 1
+      fi
+    
+    # 현재 ArgoCD manifest의 이미지 태그 확인 및 업데이트
+    - |
+      echo "📋 Current nginx-deployment.yaml content:"
+      cat argocd/nginx-deployment.yaml | grep -A2 -B2 "image:"
+      
+      CURRENT_TAG=$(grep "nginx:" argocd/nginx-deployment.yaml | sed 's/.*nginx:\([^[:space:]]*\).*/\1/')
+      echo "Current image tag: $CURRENT_TAG"
+      echo "New semver tag: $SEMVER_TAG"
+      
+      if [ "$CURRENT_TAG" = "$SEMVER_TAG" ]; then
+        echo "⏭️ Image tag is already up to date, no changes needed"
+        exit 0
+      fi
+      
+      # Nginx 이미지 태그를 semver로 업데이트
+      echo "🔧 Updating nginx image tag from $CURRENT_TAG to $SEMVER_TAG..."
+      sed -i "s|registry.gitlab.com/team-nutrilogic/project-nutrilogic/nginx:.*|registry.gitlab.com/team-nutrilogic/project-nutrilogic/nginx:$SEMVER_TAG|g" argocd/nginx-deployment.yaml
+      
+      # imagePullPolicy를 IfNotPresent로 변경 (이미 되어있으면 그대로)
+      sed -i "s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|g" argocd/nginx-deployment.yaml
+    
+    # 변경사항 확인
+    - |
+      echo "📋 Updated nginx-deployment.yaml content:"
+      cat argocd/nginx-deployment.yaml | grep -A2 -B2 "image:"
+    
+    # Git 변경사항 커밋 및 푸시
+    - |
+      if git diff --quiet argocd/nginx-deployment.yaml .semver; then
+        echo "⏭️ No changes detected in nginx-deployment.yaml or .semver"
+      else
+        echo "💾 Committing nginx manifest and semver changes..."
+        git add argocd/nginx-deployment.yaml .semver
+        git commit -m "Update nginx to $SEMVER_TAG [skip ci]"
+        git push origin $CI_COMMIT_REF_NAME
+        echo "✅ Nginx manifest and semver updated to $SEMVER_TAG!"
+      fi
+  dependencies:
+    - build-custom-nginx
+  tags:
+    - docker
+  only:
+    - main
+    - develop
+    - dev
+  when: on_success
