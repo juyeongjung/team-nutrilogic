@@ -52,15 +52,15 @@ build-custom-nginx:
     - |
       echo "📊 Calculating semantic version for build..."
       
-      # .semver 파일에서 현재 버전 읽기 (없으면 초기값)
-      if [ -f ".semver" ]; then
-        CURRENT_MAJOR=$(grep "major=" .semver | cut -d'=' -f2)
-        CURRENT_MINOR=$(grep "minor=" .semver | cut -d'=' -f2)
-        echo "Current version from .semver: v${CURRENT_MAJOR}.${CURRENT_MINOR}"
+      # .semver-nginx 파일에서 현재 버전 읽기 (없으면 초기값)
+      if [ -f ".semver-nginx" ]; then
+        CURRENT_MAJOR=$(grep "major=" .semver-nginx | cut -d'=' -f2)
+        CURRENT_MINOR=$(grep "minor=" .semver-nginx | cut -d'=' -f2)
+        echo "Current nginx version from .semver-nginx: v${CURRENT_MAJOR}.${CURRENT_MINOR}"
       else
         CURRENT_MAJOR=0
         CURRENT_MINOR=0
-        echo "No .semver file found, starting from v0.0"
+        echo "No .semver-nginx file found, starting from v0.0"
       fi
       
       if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
@@ -68,21 +68,30 @@ build-custom-nginx:
         NEW_MAJOR=$((CURRENT_MAJOR + 1))
         NEW_MINOR=0
         SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-        echo "🟢 Main branch detected - creating major release: $SEMVER_TAG"
+        echo "🟢 Main branch detected - creating nginx major release: $SEMVER_TAG"
       else
         # Dev 브랜치: 마이너 버전 증가
         NEW_MAJOR=$CURRENT_MAJOR
         NEW_MINOR=$((CURRENT_MINOR + 1))
         SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-        echo "🔵 Dev branch detected - creating minor release: $SEMVER_TAG"
+        echo "🔵 Dev branch detected - creating nginx minor release: $SEMVER_TAG"
       fi
       
-      echo "Build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
+      echo "Nginx build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
       
-      # .semver 파일 업데이트
-      echo "major=$NEW_MAJOR" > .semver
-      echo "minor=$NEW_MINOR" >> .semver
-      echo "✅ Updated .semver file: major=$NEW_MAJOR, minor=$NEW_MINOR"
+      # .semver-nginx 파일 업데이트
+      echo "major=$NEW_MAJOR" > .semver-nginx
+      echo "minor=$NEW_MINOR" >> .semver-nginx
+      echo "✅ Updated .semver-nginx file: major=$NEW_MAJOR, minor=$NEW_MINOR"
+      
+      # .semver-nginx 파일을 Git에 커밋
+      git config --global user.name "GitLab CI"
+      git config --global user.email "ci@nutrilogic.com"
+      git add .semver-nginx
+      git commit -m "Update nginx semver to $SEMVER_TAG [skip ci]"
+      git push origin $CI_COMMIT_REF_NAME
+      echo "✅ .semver-nginx file committed to Git"
+      
     - |
       # Nginx용 Dockerfile 생성
       mkdir -p build/nginx
@@ -157,15 +166,15 @@ build-custom-backend:
     - |
       echo "📊 Calculating semantic version for build..."
       
-      # .semver 파일에서 현재 버전 읽기 (없으면 초기값)
-      if [ -f ".semver" ]; then
-        CURRENT_MAJOR=$(grep "major=" .semver | cut -d'=' -f2)
-        CURRENT_MINOR=$(grep "minor=" .semver | cut -d'=' -f2)
-        echo "Current version from .semver: v${CURRENT_MAJOR}.${CURRENT_MINOR}"
+      # .semver-backend 파일에서 현재 버전 읽기 (없으면 초기값)
+      if [ -f ".semver-backend" ]; then
+        CURRENT_MAJOR=$(grep "major=" .semver-backend | cut -d'=' -f2)
+        CURRENT_MINOR=$(grep "minor=" .semver-backend | cut -d'=' -f2)
+        echo "Current backend version from .semver-backend: v${CURRENT_MAJOR}.${CURRENT_MINOR}"
       else
         CURRENT_MAJOR=0
         CURRENT_MINOR=0
-        echo "No .semver file found, starting from v0.0"
+        echo "No .semver-backend file found, starting from v0.0"
       fi
       
       if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
@@ -173,21 +182,30 @@ build-custom-backend:
         NEW_MAJOR=$((CURRENT_MAJOR + 1))
         NEW_MINOR=0
         SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-        echo "🟢 Main branch detected - creating major release: $SEMVER_TAG"
+        echo "🟢 Main branch detected - creating backend major release: $SEMVER_TAG"
       else
         # Dev 브랜치: 마이너 버전 증가
         NEW_MAJOR=$CURRENT_MAJOR
         NEW_MINOR=$((CURRENT_MINOR + 1))
         SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-        echo "🔵 Dev branch detected - creating minor release: $SEMVER_TAG"
+        echo "🔵 Dev branch detected - creating backend minor release: $SEMVER_TAG"
       fi
       
-      echo "Build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
+      echo "Backend build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
       
-      # .semver 파일 업데이트
-      echo "major=$NEW_MAJOR" > .semver
-      echo "minor=$NEW_MINOR" >> .semver
-      echo "✅ Updated .semver file: major=$NEW_MAJOR, minor=$NEW_MINOR"
+      # .semver-backend 파일 업데이트
+      echo "major=$NEW_MAJOR" > .semver-backend
+      echo "minor=$NEW_MINOR" >> .semver-backend
+      echo "✅ Updated .semver-backend file: major=$NEW_MAJOR, minor=$NEW_MINOR"
+      
+      # .semver-backend 파일을 Git에 커밋
+      git config --global user.name "GitLab CI"
+      git config --global user.email "ci@nutrilogic.com"
+      git add .semver-backend
+      git commit -m "Update backend semver to $SEMVER_TAG [skip ci]"
+      git push origin $CI_COMMIT_REF_NAME
+      echo "✅ .semver-backend file committed to Git"
+
     - mkdir -p build/backend
     - |
       cat > build/backend/Dockerfile << 'EOF'
@@ -395,14 +413,21 @@ update-backend-manifest:
     
     # Git 변경사항 커밋 및 푸시
     - |
-      if git diff --quiet argocd/backend-deployment.yaml .semver; then
-        echo "⏭️ No changes detected in backend-deployment.yaml or .semver"
+      # .semver-backend 파일이 존재하는 경우만 포함
+      if [ -f ".semver-backend" ]; then
+        GIT_FILES="argocd/backend-deployment.yaml .semver-backend"
       else
-        echo "💾 Committing backend manifest and semver changes..."
-        git add argocd/backend-deployment.yaml .semver
+        GIT_FILES="argocd/backend-deployment.yaml"
+      fi
+      
+      if git diff --quiet $GIT_FILES; then
+        echo "⏭️ No changes detected in backend deployment files"
+      else
+        echo "💾 Committing backend manifest changes..."
+        git add $GIT_FILES
         git commit -m "Update backend to $SEMVER_TAG [skip ci]"
         git push origin $CI_COMMIT_REF_NAME
-        echo "✅ Backend manifest and semver updated to $SEMVER_TAG!"
+        echo "✅ Backend manifest updated to $SEMVER_TAG!"
       fi
   dependencies:
     - build-custom-backend
@@ -475,14 +500,21 @@ update-nginx-manifest:
     
     # Git 변경사항 커밋 및 푸시
     - |
-      if git diff --quiet argocd/nginx-deployment.yaml .semver; then
-        echo "⏭️ No changes detected in nginx-deployment.yaml or .semver"
+      # .semver-nginx 파일이 존재하는 경우만 포함
+      if [ -f ".semver-nginx" ]; then
+        GIT_FILES="argocd/nginx-deployment.yaml .semver-nginx"
       else
-        echo "💾 Committing nginx manifest and semver changes..."
-        git add argocd/nginx-deployment.yaml .semver
+        GIT_FILES="argocd/nginx-deployment.yaml"
+      fi
+      
+      if git diff --quiet $GIT_FILES; then
+        echo "⏭️ No changes detected in nginx deployment files"
+      else
+        echo "💾 Committing nginx manifest changes..."
+        git add $GIT_FILES
         git commit -m "Update nginx to $SEMVER_TAG [skip ci]"
         git push origin $CI_COMMIT_REF_NAME
-        echo "✅ Nginx manifest and semver updated to $SEMVER_TAG!"
+        echo "✅ Nginx manifest updated to $SEMVER_TAG!"
       fi
   dependencies:
     - build-custom-nginx
