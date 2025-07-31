@@ -32,4 +32,4 @@ conda create -y -n flask python=3.12
 ~/miniconda3/bin/conda run -n flask conda install -y flask flask-restful flask-cors pymysql
 ~/miniconda3/bin/conda run -n flask pip install flask_sqlalchemy mysql-connector-python httpie gunicorn
 
-echo 'all install successfully'
+echo 'all install successfully!'
