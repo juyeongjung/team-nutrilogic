@@ -87,6 +87,7 @@ build-custom-nginx:
       # .semver-nginx 파일을 Git에 커밋
       git config --global user.name "GitLab CI"
       git config --global user.email "ci@nutrilogic.com"
+      git remote set-url origin "https://oauth2:${CI_PROJECT_ACCESS_TOKEN}@$CI_SERVER_HOST/$CI_PROJECT_PATH.git"
       git add .semver-nginx
       git commit -m "Update nginx semver to $SEMVER_TAG [skip ci]"
       git push origin $CI_COMMIT_REF_NAME
@@ -201,6 +202,7 @@ build-custom-backend:
       # .semver-backend 파일을 Git에 커밋
       git config --global user.name "GitLab CI"
       git config --global user.email "ci@nutrilogic.com"
+      git remote set-url origin "https://oauth2:${CI_PROJECT_ACCESS_TOKEN}@$CI_SERVER_HOST/$CI_PROJECT_PATH.git"
       git add .semver-backend
       git commit -m "Update backend semver to $SEMVER_TAG [skip ci]"
       git push origin $CI_COMMIT_REF_NAME
