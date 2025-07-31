@@ -48,10 +48,7 @@ build-custom-nginx:
         echo "⏭️ No Nginx changes detected, skipping build"
         exit 0
       fi
-
     - echo "🏗️ Building custom Nginx image..."
-    
-    # Semver 계산
     - |
       echo "📊 Calculating semantic version for build..."
       
@@ -86,8 +83,6 @@ build-custom-nginx:
       echo "major=$NEW_MAJOR" > .semver
       echo "minor=$NEW_MINOR" >> .semver
       echo "✅ Updated .semver file: major=$NEW_MAJOR, minor=$NEW_MINOR"
-    
-    # Nginx용 Dockerfile 생성
     - mkdir -p build/nginx
     - |
       cat > build/nginx/Dockerfile << 'EOF'
@@ -107,29 +102,19 @@ build-custom-nginx:
       
       EXPOSE 80 443
       EOF
-    
-    # 빌드 정보 레이블을 별도로 추가
     - echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
     - echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/nginx/Dockerfile
-    
-    # 설정 파일 복사 (있는 경우만)
     - cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
     - cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
-    # - cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl (나중에 필요 시 주석해제)
-    
-    # 이미지 빌드 및 푸시 (SHA + Semver + Latest)
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG build/nginx/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG build/nginx/
     - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
-    
-    # 빌드 완료 플래그 생성 (Semver 정보 포함)
     - mkdir -p build-flags
     - echo "nginx built at $(date)" > build-flags/nginx_built
     - echo "semver_tag=$SEMVER_TAG" >> build-flags/nginx_built
-    
     - echo "✅ Custom Nginx image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
   artifacts:
     paths:
@@ -158,10 +143,7 @@ build-custom-backend:
         echo "⏭️ No Backend changes detected, skipping build"
         exit 0
       fi
-    
     - echo "🏗️ Building custom Backend image..."
-    
-    # Semver 계산
     - |
       echo "📊 Calculating semantic version for build..."
       
@@ -196,8 +178,6 @@ build-custom-backend:
       echo "major=$NEW_MAJOR" > .semver
       echo "minor=$NEW_MINOR" >> .semver
       echo "✅ Updated .semver file: major=$NEW_MAJOR, minor=$NEW_MINOR"
-    
-    # Backend용 Dockerfile 생성
     - mkdir -p build/backend
     - |
       cat > build/backend/Dockerfile << 'EOF'
@@ -220,15 +200,10 @@ build-custom-backend:
       # 컨테이너 시작 시 자동으로 flask 환경 및 gunicorn 활성화
       CMD ["/bin/bash", "-c", "source /root/miniconda3/etc/profile.d/conda.sh && conda activate flask && cd /root/flask_api && gunicorn -w 2 -b 0.0.0.0:8000 app:app"]
       EOF
-    
-    # 빌드 정보 레이블을 별도로 추가
     - echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/backend/Dockerfile
     - echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/backend/Dockerfile
-    
-    # Backend 파일들 복사
     - cp docker/backend/install_script.sh build/backend/ 2>/dev/null || echo "install_script.sh not found"
     - cp -r docker/backend/flask_api build/backend/ 2>/dev/null || echo "flask_api not found"
-    
     - |
       # Flask API 디렉토리 복사 및 검증
       if [ -d "docker/backend/flask_api" ]; then
@@ -256,28 +231,21 @@ build-custom-backend:
         echo "🚨 Build will fail - flask_api directory is required!"
         exit 1
       fi
-    
-    # 최종 빌드 구조 확인
     - |
       echo "🔍 Final build structure:"
       find build/backend -type f -exec echo "📄 {}" \;
       echo ""
       echo "📁 Directory structure:"
       tree build/backend/ 2>/dev/null || find build/backend -type d
-    
-    # 이미지 빌드 및 푸시 (SHA + Semver + Latest)
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG build/backend/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG build/backend/
     - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG build/backend/
     - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG
-    
-    # 빌드 완료 플래그 생성 (Semver 정보 포함)
     - mkdir -p build-flags
     - echo "backend built at $(date)" > build-flags/backend_built
     - echo "semver_tag=$SEMVER_TAG" >> build-flags/backend_built
-    
     - echo "✅ Custom Backend image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
   artifacts:
     paths:
