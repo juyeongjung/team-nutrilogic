@@ -250,19 +250,21 @@ build-custom-backend:
       echo "📁 Directory structure:"
       tree build/backend/ 2>/dev/null || find build/backend -type d
 
-    # 이미지 빌드 및 푸시
-    - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG build/backend/
-    - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG build/backend/
-    - docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG build/backend/
-    - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG
-    - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG
-    - docker push $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG
-    
-    # 빌드 완료 플래그 생성
-    - mkdir -p build-flags
-    - echo "backend built at $(date)" > build-flags/backend_built
-    - echo "semver_tag=$SEMVER_TAG" >> build-flags/backend_built
-    - echo "✅ Custom Backend image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
+    - |
+      # 이미지 빌드 및 푸시
+      docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG build/backend/
+      docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG build/backend/
+      docker build -t $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG build/backend/
+      docker push $REGISTRY/$CI_PROJECT_PATH/backend:$IMAGE_TAG
+      docker push $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG
+      docker push $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG
+
+    - |
+      # 빌드 완료 플래그 생성
+      mkdir -p build-flags
+      echo "backend built at $(date)" > build-flags/backend_built
+      echo "semver_tag=$SEMVER_TAG" >> build-flags/backend_built
+      echo "✅ Custom Backend image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
   artifacts:
     paths:
       - build-flags/backend_built
