@@ -205,13 +205,14 @@ build-custom-backend:
         NEXT_PAGE_URL="${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags"
         
         while [ -n "$NEXT_PAGE_URL" ]; do
-          # curl --include 옵션으로 HTTP 헤더와 본문을 모두 가져옴
           RESPONSE=$(curl -s --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "$NEXT_PAGE_URL" --include)
           
-          # HTTP 헤더에서 'Link' 헤더를 찾아 다음 페이지 URL 추출
+          # HTTP 헤더와 본문 분리
           HEADERS=$(echo "$RESPONSE" | sed '/^\r$/q')
           BODY=$(echo "$RESPONSE" | sed '1,/^\r$/d')
-          NEXT_PAGE_URL=$(echo "$HEADERS" | grep -oP '(?<=<)[^>]+(?=>; rel="next")')
+          
+          # sed를 사용하여 다음 페이지 URL 추출
+          NEXT_PAGE_URL=$(echo "$HEADERS" | sed -n 's/Link: <\(.*\)>; rel="next".*/\1/p')
           
           # JSON 배열 병합
           if [ -z "$ALL_TAGS_RESPONSE" ]; then
