@@ -200,31 +200,10 @@ build-custom-backend:
       else
         echo "🎯 Backend repository ID found: $EXISTING_REPO_ID. Fetching all tags..."
         
-        # API 페이지네이션을 통해 모든 태그를 가져오는 로직
-        ALL_TAGS_RESPONSE=""
-        NEXT_PAGE_URL="${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags"
-        
-        while [ -n "$NEXT_PAGE_URL" ]; do
-          RESPONSE=$(curl -s --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "$NEXT_PAGE_URL" --include)
-          
-          # HTTP 헤더와 본문 분리
-          HEADERS=$(echo "$RESPONSE" | sed '/^\r$/q')
-          BODY=$(echo "$RESPONSE" | sed '1,/^\r$/d')
-          
-          # sed를 사용하여 다음 페이지 URL 추출
-          NEXT_PAGE_URL=$(echo "$HEADERS" | sed -n 's/Link: <\(.*\)>; rel="next".*/\1/p')
-          
-          # JSON 배열 병합
-          if [ -z "$ALL_TAGS_RESPONSE" ]; then
-            ALL_TAGS_RESPONSE="$BODY"
-          else
-            ALL_TAGS_RESPONSE=$(jq -s '.[0] + .[1]' <(echo "$ALL_TAGS_RESPONSE") <(echo "$BODY"))
-          fi
-          
-          if [ -n "$NEXT_PAGE_URL" ]; then
-            echo "➡️ Fetching next page..."
-          fi
-        done
+        # per_page=100 옵션을 사용하여 한 번에 100개의 태그를 가져옴
+        TAGS_RESPONSE=$(curl --fail --silent --show-error \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
         
         # 모든 태그에서 SemVer 태그만 추출하고 정렬 (grep 실패 시에도 Job은 성공)
         BACKEND_TAGS=$(echo "$ALL_TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
@@ -299,6 +278,11 @@ build-custom-backend:
       docker push $REGISTRY/$CI_PROJECT_PATH/backend:$SEMVER_TAG
       docker push $REGISTRY/$CI_PROJECT_PATH/backend:$LATEST_TAG
       
+      # artifacts를 위한 파일 생성 및 semver_tag 저장
+      mkdir -p build-flags
+      echo "backend built at $(date)" > build-flags/backend_built
+      echo "semver_tag=$SEMVER_TAG" >> build-flags/backend_built
+
       echo "✅ Custom Backend image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
   
   artifacts:
