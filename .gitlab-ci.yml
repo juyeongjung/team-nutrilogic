@@ -51,103 +51,37 @@ build-custom-nginx:
       fi
     - echo "🏗️ Building custom Nginx image..."
     - |
-      echo "🔍 Debugging Container Registry API response..."
+      echo "📊 Calculating semantic version using Docker Registry API..."
       
-      # API 호출 with detailed response info
-      echo "📡 Calling GitLab Container Registry API..."
-      API_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-        "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories")
+      # Container Registry 직접 접근
+      REGISTRY_URL="registry.gitlab.com/team-nutrilogic/project-nutrilogic"
+      echo "🔗 Registry URL: $REGISTRY_URL"
+      echo "🔍 Checking existing nginx tags..."
       
-      # HTTP 상태 코드 추출
-      HTTP_CODE=$(echo "$API_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
-      RESPONSE_BODY=$(echo "$API_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
+      # Docker Registry API로 태그 목록 조회
+      TAGS_RESPONSE=$(curl -s --header "Authorization: Bearer $CI_JOB_TOKEN" \
+        "https://registry.gitlab.com/v2/team-nutrilogic/project-nutrilogic/nginx/tags/list")
       
-      echo "📊 HTTP Status Code: $HTTP_CODE"
-      echo "📏 Response Length: $(echo -n "$RESPONSE_BODY" | wc -c) characters"
-      echo "📄 Raw Response Body:"
-      echo "[$RESPONSE_BODY]"
-      echo ""
+      echo "📊 Registry API Response: $TAGS_RESPONSE"
       
-      # 응답 분석 및 처리
-      case "$HTTP_CODE" in
-        200)
-          echo "✅ HTTP 200 OK"
-          if echo "$RESPONSE_BODY" | jq empty 2>/dev/null; then
-            JSON_TYPE=$(echo "$RESPONSE_BODY" | jq -r 'type')
-            echo "📋 JSON Type: $JSON_TYPE"
-            
-            if [ "$JSON_TYPE" = "array" ]; then
-              ARRAY_LENGTH=$(echo "$RESPONSE_BODY" | jq 'length')
-              echo "📊 Repository Count: $ARRAY_LENGTH"
-              
-              if [ "$ARRAY_LENGTH" -gt 0 ]; then
-                echo "🏪 Available Repositories:"
-                echo "$RESPONSE_BODY" | jq -r '.[].name'
-                
-                # nginx repository 찾기
-                EXISTING_REPO_ID=$(echo "$RESPONSE_BODY" | jq -r '.[] | select(.name | contains("nginx")) | .id' | head -1)
-                echo "🔍 Nginx repository ID: $EXISTING_REPO_ID"
-              else
-                echo "📝 No repositories found (empty array)"
-                EXISTING_REPO_ID=""
-              fi
-            else
-              echo "❌ Expected array but got $JSON_TYPE"
-              EXISTING_REPO_ID=""
-            fi
-          else
-            echo "❌ Invalid JSON in 200 response"
-            EXISTING_REPO_ID=""
-          fi
-          ;;
-        401)
-          echo "❌ HTTP 401 Unauthorized - Check CI_JOB_TOKEN permissions"
-          EXISTING_REPO_ID=""
-          ;;
-        403) 
-          echo "❌ HTTP 403 Forbidden - Insufficient permissions for Container Registry"
-          EXISTING_REPO_ID=""
-          ;;
-        404)
-          echo "❌ HTTP 404 Not Found - Project or Container Registry not found"
-          EXISTING_REPO_ID=""
-          ;;
-        429)
-          echo "❌ HTTP 429 Too Many Requests - Rate limited"
-          EXISTING_REPO_ID=""
-          ;;
-        *)
-          echo "❌ HTTP $HTTP_CODE - Unexpected status code"
-          EXISTING_REPO_ID=""
-          ;;
-      esac
-      
-      # 기존 태그 조회 (repository가 있는 경우만)
-      NGINX_TAGS=""
-      if [ -n "$EXISTING_REPO_ID" ]; then
-        echo "🏷️ Fetching existing nginx tags from repository ID: $EXISTING_REPO_ID"
+      if echo "$TAGS_RESPONSE" | jq empty 2>/dev/null; then
+        # 태그 목록 추출
+        ALL_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.tags[]?' 2>/dev/null || echo "")
         
-        TAGS_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories/$EXISTING_REPO_ID/tags")
-        
-        TAGS_HTTP_CODE=$(echo "$TAGS_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
-        TAGS_BODY=$(echo "$TAGS_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
-        
-        echo "📊 Tags API HTTP Code: $TAGS_HTTP_CODE"
-        
-        if [ "$TAGS_HTTP_CODE" = "200" ] && echo "$TAGS_BODY" | jq empty 2>/dev/null; then
-          echo "📋 All existing tags:"
-          echo "$TAGS_BODY" | jq -r '.[].name' | head -10
+        if [ -n "$ALL_TAGS" ]; then
+          echo "🏷️ All available nginx tags:"
+          echo "$ALL_TAGS" | sed 's/^/  - /'
           
-          # Semver 패턴만 필터링
-          NGINX_TAGS=$(echo "$TAGS_BODY" | jq -r '.[].name' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
-          echo "🏷️ Existing nginx semver tags: [$NGINX_TAGS]"
+          # Semver 패턴 필터링
+          NGINX_TAGS=$(echo "$ALL_TAGS" | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+          echo "📋 Existing nginx semver tags: [$NGINX_TAGS]"
         else
-          echo "⚠️ Could not fetch tags, assuming no existing tags"
+          echo "📝 No tags found in response"
           NGINX_TAGS=""
         fi
       else
-        echo "📝 No nginx repository found, will create first version"
+        echo "⚠️ Failed to parse registry response or registry not accessible"
+        echo "📄 Raw response: $TAGS_RESPONSE"
         NGINX_TAGS=""
       fi
       
@@ -267,103 +201,37 @@ build-custom-backend:
       fi
     - echo "🏗️ Building custom Backend image..."
     - |
-      echo "🔍 Debugging Container Registry API response for Backend..."
+      echo "📊 Calculating semantic version using Docker Registry API..."
       
-      # API 호출 with detailed response info
-      echo "📡 Calling GitLab Container Registry API..."
-      API_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-        "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories")
+      # Container Registry 직접 접근
+      REGISTRY_URL="registry.gitlab.com/team-nutrilogic/project-nutrilogic"
+      echo "🔗 Registry URL: $REGISTRY_URL"
+      echo "🔍 Checking existing backend tags..."
       
-      # HTTP 상태 코드 추출
-      HTTP_CODE=$(echo "$API_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
-      RESPONSE_BODY=$(echo "$API_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
+      # Docker Registry API로 태그 목록 조회
+      TAGS_RESPONSE=$(curl -s --header "Authorization: Bearer $CI_JOB_TOKEN" \
+        "https://registry.gitlab.com/v2/team-nutrilogic/project-nutrilogic/backend/tags/list")
       
-      echo "📊 HTTP Status Code: $HTTP_CODE"
-      echo "📏 Response Length: $(echo -n "$RESPONSE_BODY" | wc -c) characters"
-      echo "📄 Raw Response Body:"
-      echo "[$RESPONSE_BODY]"
-      echo ""
+      echo "📊 Registry API Response: $TAGS_RESPONSE"
       
-      # 응답 분석 및 처리
-      case "$HTTP_CODE" in
-        200)
-          echo "✅ HTTP 200 OK"
-          if echo "$RESPONSE_BODY" | jq empty 2>/dev/null; then
-            JSON_TYPE=$(echo "$RESPONSE_BODY" | jq -r 'type')
-            echo "📋 JSON Type: $JSON_TYPE"
-            
-            if [ "$JSON_TYPE" = "array" ]; then
-              ARRAY_LENGTH=$(echo "$RESPONSE_BODY" | jq 'length')
-              echo "📊 Repository Count: $ARRAY_LENGTH"
-              
-              if [ "$ARRAY_LENGTH" -gt 0 ]; then
-                echo "🏪 Available Repositories:"
-                echo "$RESPONSE_BODY" | jq -r '.[].name'
-                
-                # backend repository 찾기
-                EXISTING_REPO_ID=$(echo "$RESPONSE_BODY" | jq -r '.[] | select(.name | contains("backend")) | .id' | head -1)
-                echo "🔍 Backend repository ID: $EXISTING_REPO_ID"
-              else
-                echo "📝 No repositories found (empty array)"
-                EXISTING_REPO_ID=""
-              fi
-            else
-              echo "❌ Expected array but got $JSON_TYPE"
-              EXISTING_REPO_ID=""
-            fi
-          else
-            echo "❌ Invalid JSON in 200 response"
-            EXISTING_REPO_ID=""
-          fi
-          ;;
-        401)
-          echo "❌ HTTP 401 Unauthorized - Check CI_JOB_TOKEN permissions"
-          EXISTING_REPO_ID=""
-          ;;
-        403) 
-          echo "❌ HTTP 403 Forbidden - Insufficient permissions for Container Registry"
-          EXISTING_REPO_ID=""
-          ;;
-        404)
-          echo "❌ HTTP 404 Not Found - Project or Container Registry not found"
-          EXISTING_REPO_ID=""
-          ;;
-        429)
-          echo "❌ HTTP 429 Too Many Requests - Rate limited"
-          EXISTING_REPO_ID=""
-          ;;
-        *)
-          echo "❌ HTTP $HTTP_CODE - Unexpected status code"
-          EXISTING_REPO_ID=""
-          ;;
-      esac
-      
-      # 기존 태그 조회 (repository가 있는 경우만)
-      BACKEND_TAGS=""
-      if [ -n "$EXISTING_REPO_ID" ]; then
-        echo "🏷️ Fetching existing backend tags from repository ID: $EXISTING_REPO_ID"
+      if echo "$TAGS_RESPONSE" | jq empty 2>/dev/null; then
+        # 태그 목록 추출
+        ALL_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.tags[]?' 2>/dev/null || echo "")
         
-        TAGS_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories/$EXISTING_REPO_ID/tags")
-        
-        TAGS_HTTP_CODE=$(echo "$TAGS_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
-        TAGS_BODY=$(echo "$TAGS_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
-        
-        echo "📊 Tags API HTTP Code: $TAGS_HTTP_CODE"
-        
-        if [ "$TAGS_HTTP_CODE" = "200" ] && echo "$TAGS_BODY" | jq empty 2>/dev/null; then
-          echo "📋 All existing tags:"
-          echo "$TAGS_BODY" | jq -r '.[].name' | head -10
+        if [ -n "$ALL_TAGS" ]; then
+          echo "🏷️ All available backend tags:"
+          echo "$ALL_TAGS" | sed 's/^/  - /'
           
-          # Semver 패턴만 필터링
-          BACKEND_TAGS=$(echo "$TAGS_BODY" | jq -r '.[].name' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
-          echo "🏷️ Existing backend semver tags: [$BACKEND_TAGS]"
+          # Semver 패턴 필터링
+          BACKEND_TAGS=$(echo "$ALL_TAGS" | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+          echo "📋 Existing backend semver tags: [$BACKEND_TAGS]"
         else
-          echo "⚠️ Could not fetch tags, assuming no existing tags"
+          echo "📝 No tags found in response"
           BACKEND_TAGS=""
         fi
       else
-        echo "📝 No backend repository found, will create first version"
+        echo "⚠️ Failed to parse registry response or registry not accessible"
+        echo "📄 Raw response: $TAGS_RESPONSE"
         BACKEND_TAGS=""
       fi
       
@@ -656,7 +524,7 @@ update-backend-manifest:
   only:
     - main
     - develop
-    - dev
+    # - dev
   when: on_success
 
 update-nginx-manifest:
@@ -752,5 +620,5 @@ update-nginx-manifest:
   only:
     - main
     - develop
-    - dev
+    # - dev
   when: on_success
