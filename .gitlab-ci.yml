@@ -200,11 +200,29 @@ build-custom-backend:
       else
         echo "🎯 Backend repository ID found: $EXISTING_REPO_ID. Fetching all tags..."
         
-        # per_page=100 옵션을 사용하여 한 번에 100개의 태그를 가져옴
-        TAGS_RESPONSE=$(curl --fail --silent --show-error \
-          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
+        # # per_page=100 옵션을 사용하여 한 번에 100개의 태그를 가져옴
+        # TAGS_RESPONSE=$(curl --fail --silent --show-error \
+        #   --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        #   "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
         
+        while [ -n "$NEXT_PAGE_URL" ]; do
+          RESPONSE=$(curl -s --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "$NEXT_PAGE_URL" --include)
+          
+          # HTTP 헤더와 본문 분리
+          HEADERS=$(echo "$RESPONSE" | sed '/^\r$/q')
+          BODY=$(echo "$RESPONSE" | sed '1,/^\r$/d')
+          
+          # sed를 사용하여 다음 페이지 URL 추출
+          NEXT_PAGE_URL=$(echo "$HEADERS" | sed -n 's/Link: <\(.*\)>; rel="next".*/\1/p')
+          
+          # JSON 배열 병합
+          ALL_TAGS_RESPONSE=$(jq -s '.[0] + .[1]' <(echo "$ALL_TAGS_RESPONSE") <(echo "$BODY"))
+          
+          if [ -n "$NEXT_PAGE_URL" ]; then
+            echo "➡️ Fetching next page..."
+          fi
+        done
+
         # 디버깅을 위해 API가 반환한 원본 태그 목록 출력
         echo "📋 Raw tags from registry:"
         echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | sed 's/^/"/; s/$/"/'
