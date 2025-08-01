@@ -205,6 +205,10 @@ build-custom-backend:
           --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
           "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
         
+        # 디버깅을 위해 API가 반환한 원본 태그 목록 출력
+        echo "📋 Raw tags from registry:"
+        echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | sed 's/^/"/; s/$/"/'
+
         # 모든 태그에서 SemVer 태그만 추출하고 정렬 (grep 실패 시에도 Job은 성공)
         BACKEND_TAGS=$(echo "$ALL_TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
         
