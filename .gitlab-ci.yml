@@ -209,8 +209,8 @@ build-custom-backend:
         echo "📋 Raw tags from registry:"
         echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | sed 's/^/"/; s/$/"/'
 
-        # 모든 태그에서 SemVer 태그만 추출하고 정렬 (grep 실패 시에도 Job은 성공)
-        BACKEND_TAGS=$(echo "$ALL_TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
+        # 모든 태그에서 SemVer 태그만 추출하고 정렬 이후 carriage return(`\r`) 문자를 제거
+        BACKEND_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | tr -d '\r' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
         
         if [ -n "$BACKEND_TAGS" ]; then
           echo "✅ Successfully fetched all semver tags."
