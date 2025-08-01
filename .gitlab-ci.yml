@@ -39,49 +39,57 @@ build-custom-nginx:
     - docker:dind
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_JOB_TOKEN $REGISTRY
-    - apk add --no-cache git sed curl jq
+    # Add jq and tr for JSON parsing and character removal
+    - apk add --no-cache git sed curl jq tr
   script:
     - |
-      # Nginx 관련 파일 변경사항 확인
+      # Check for file changes in the Nginx directory
       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/nginx/"; then
         echo "🏗️ Nginx files changed, building custom Nginx image..."
       else
         echo "⏭️ No Nginx changes detected, skipping build"
         exit 0
       fi
-      echo "🏗️ Building custom Nginx image..."
       
-      # SemVer 계산 로직 시작
+      echo "🏗️ Building custom Nginx image..."
       echo "📊 Calculating semantic version using GitLab REST API..."
       
-      # CI_PROJECT_PATH를 URL 인코딩
+      # URL encode the project path
       PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
       
-      # API 호출 (프로젝트의 모든 리포지토리 목록 가져오기)
+      # Fetch all repositories to find the Nginx repo ID
       API_RESPONSE=$(
         curl --fail --silent --show-error \
           --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
           "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories"
       )
       
-      # 'nginx' 리포지토리의 ID를 추출
+      # Extract the ID of the 'nginx' repository
       EXISTING_REPO_ID=$(echo "$API_RESPONSE" | jq -r '.[] | select(.name | contains("nginx")) | .id' | head -1)
       
-      # 'nginx' 리포지토리의 존재 여부에 따라 태그 정보 가져오기
+      # Fetch tags based on repository existence
       if [ -z "$EXISTING_REPO_ID" ]; then
         echo "📝 No nginx repository found in Container Registry. Initializing with default tags."
         NGINX_TAGS=""
       else
-        echo "🎯 Nginx repository ID found: $EXISTING_REPO_ID. Fetching tags..."
+        echo "🎯 Nginx repository ID found: $EXISTING_REPO_ID. Fetching tags with per_page=100..."
+        
         TAGS_RESPONSE=$(curl --fail --silent --show-error \
           --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags")
+          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
         
-        # 태그 응답에서 SemVer 태그만 추출하여 정렬
-        NGINX_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+        # Filter for SemVer tags and remove carriage returns
+        NGINX_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | tr -d '\r' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
+        
+        if [ -n "$NGINX_TAGS" ]; then
+          echo "✅ Successfully fetched all semver tags."
+          echo "💡 Found SemVer tags: $NGINX_TAGS"
+        else
+          echo "📝 No semver tags found in the registry."
+        fi
       fi
       
-      # Semver 태그 결정 로직 (이하 동일)
+      # Determine the SemVer tag
       if [ -z "$NGINX_TAGS" ]; then
         echo "🆕 No semver tags found - initializing semver versioning"
         if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
@@ -119,35 +127,42 @@ build-custom-nginx:
       echo "🎯 Final semver tag: $SEMVER_TAG"
       
       # Nginx용 Dockerfile 생성
-      mkdir -p build/nginx
-      cat > build/nginx/Dockerfile << 'EOF'
-      FROM nginx:alpine
-      COPY conf.d/ /etc/nginx/conf.d/
-      COPY html/ /usr/share/nginx/html/
-      RUN nginx -t
-      LABEL nutrilogic.service="nginx"
-      LABEL nutrilogic.build.date="$(date +%Y-%m-%d)"
-      EXPOSE 80 443
-      EOF
+      - mkdir -p build/nginx
+      - |
+        cat > build/nginx/Dockerfile << 'EOF'
+        FROM nginx:alpine
+        COPY conf.d/ /etc/nginx/conf.d/
+        COPY html/ /usr/share/nginx/html/
+        # COPY ssl/ /etc/nginx/ssl/ (나중에 필요 시 주석해제)
+        RUN nginx -t
+        LABEL nutrilogic.service="nginx"
+        LABEL nutrilogic.build.date="2024-01-01"
+        EXPOSE 80 443
+        EOF
       
-      echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
-      echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/nginx/Dockerfile
+      # 빌드 정보 레이블을 별도로 추가
+      - echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
+      - echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/nginx/Dockerfile
       
-      cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
-      cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
+      # 설정 파일 복사
+      - cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
+      - cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
+      # - cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl (나중에 필요 시 주석해제)
       
-      # 이미지 빌드 및 푸시 (SHA + Semver + Latest)
-      docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
-      docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG build/nginx/
-      docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG build/nginx/
-      docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG
-      docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG
-      docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
+      # 이미지 빌드 및 푸시 (SHA, SemVer, latest 태그)
+      - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
+      - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG build/nginx/
+      - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG build/nginx/
+      - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG
+      - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG
+      - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
       
-      mkdir -p build-flags
-      echo "nginx built at $(date)" > build-flags/nginx_built
-      echo "semver_tag=$SEMVER_TAG" >> build-flags/nginx_built
-      echo "✅ Custom Nginx image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
+      # artifacts를 위한 파일 생성 및 semver_tag 저장
+      - mkdir -p build-flags
+      - echo "nginx built at $(date)" > build-flags/nginx_built
+      - echo "semver_tag=$SEMVER_TAG" >> build-flags/nginx_built
+      
+      - echo "✅ Custom Nginx image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
   artifacts:
     paths:
       - build-flags/nginx_built
@@ -200,29 +215,11 @@ build-custom-backend:
       else
         echo "🎯 Backend repository ID found: $EXISTING_REPO_ID. Fetching all tags..."
         
-        # # per_page=100 옵션을 사용하여 한 번에 100개의 태그를 가져옴
-        # TAGS_RESPONSE=$(curl --fail --silent --show-error \
-        #   --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        #   "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
+        # per_page=100 옵션을 사용하여 한 번에 100개의 태그를 가져옴
+        TAGS_RESPONSE=$(curl --fail --silent --show-error \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
         
-        while [ -n "$NEXT_PAGE_URL" ]; do
-          RESPONSE=$(curl -s --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "$NEXT_PAGE_URL" --include)
-          
-          # HTTP 헤더와 본문 분리
-          HEADERS=$(echo "$RESPONSE" | sed '/^\r$/q')
-          BODY=$(echo "$RESPONSE" | sed '1,/^\r$/d')
-          
-          # sed를 사용하여 다음 페이지 URL 추출
-          NEXT_PAGE_URL=$(echo "$HEADERS" | sed -n 's/Link: <\(.*\)>; rel="next".*/\1/p')
-          
-          # JSON 배열 병합
-          ALL_TAGS_RESPONSE=$(jq -s '.[0] + .[1]' <(echo "$ALL_TAGS_RESPONSE") <(echo "$BODY"))
-          
-          if [ -n "$NEXT_PAGE_URL" ]; then
-            echo "➡️ Fetching next page..."
-          fi
-        done
-
         # 디버깅을 위해 API가 반환한 원본 태그 목록 출력
         echo "📋 Raw tags from registry:"
         echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | sed 's/^/"/; s/$/"/'
@@ -381,7 +378,7 @@ update-backend-manifest:
   stage: update-argocd-manifests
   image: alpine:latest
   before_script:
-    - apk add --no-cache git sed curl jq
+    - apk add --no-cache git sed curl jq tr
     - git config --global user.name "GitLab CI"
     - git config --global user.email "ci@nutrilogic.com"
   script:
@@ -396,7 +393,7 @@ update-backend-manifest:
       
     - |
       echo "📊 Reading semantic version from build artifacts..."
-      SEMVER_TAG=$(grep "semver_tag=" build-flags/backend_built | cut -d'=' -f2)
+      SEMVER_TAG=$(grep "semver_tag=" build-flags/backend_built | cut -d'=' -f2 | tr -d '\r') # tr로 숨겨진 문자 제거
       if [ -z "$SEMVER_TAG" ]; then
         echo "❌ ERROR: Could not read semver tag from build artifacts"
         exit 1
@@ -408,7 +405,7 @@ update-backend-manifest:
       FILE_PATH_ENCODED=$(echo -n "argocd/backend-deployment.yaml" | jq -sRr @uri)
       
       echo "📊 Checking current backend image tag via GitLab API..."
-      CURRENT_FILE_CONTENT=$(curl --silent --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+      CURRENT_FILE_CONTENT=$(curl --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
         "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/repository/files/${FILE_PATH_ENCODED}?ref=$CI_COMMIT_REF_NAME" | \
         jq -r '.content' | base64 -d)
       
@@ -417,7 +414,7 @@ update-backend-manifest:
         exit 1
       fi
       
-      CURRENT_TAG=$(echo "$CURRENT_FILE_CONTENT" | grep "backend:" | sed 's/.*backend:\([^[:space:]]*\).*/\1/')
+      CURRENT_TAG=$(echo "$CURRENT_FILE_CONTENT" | grep "backend:" | sed 's/.*backend:\([^[:space:]]*\).*/\1/' | tr -d '\r') # tr로 숨겨진 문자 제거
       echo "📋 Current backend image tag: $CURRENT_TAG"
       echo "🆕 New semver tag: $SEMVER_TAG"
       
@@ -428,14 +425,14 @@ update-backend-manifest:
       
       echo "🔧 Updating backend image tag from $CURRENT_TAG to $SEMVER_TAG using GitLab API..."
       
-      # 이미지 경로를 CI/CD 변수로 대체하여 수정 (하드코딩 제거)
+      # 이미지 경로를 CI/CD 변수로 대체하여 수정
       UPDATED_CONTENT=$(echo "$CURRENT_FILE_CONTENT" | \
         sed "s|${REGISTRY}/${CI_PROJECT_PATH}/backend:.*|${REGISTRY}/${CI_PROJECT_PATH}/backend:$SEMVER_TAG|g" | \
         sed "s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|g")
       
       # GitLab API로 파일 업데이트
       API_RESPONSE=$(curl --silent --request PUT \
-        --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+        --header "JOB-TOKEN: $CI_JOB_TOKEN" \
         --header "Content-Type: application/json" \
         --data "{
           \"branch\": \"$CI_COMMIT_REF_NAME\",
@@ -458,14 +455,14 @@ update-backend-manifest:
   only:
     - main
     - develop
-    # - dev
+    - dev
   when: on_success
 
 update-nginx-manifest:
   stage: update-argocd-manifests
   image: alpine:latest
   before_script:
-    - apk add --no-cache git sed curl jq
+    - apk add --no-cache git sed curl jq tr # tr 패키지 추가
     - git config --global user.name "GitLab CI"
     - git config --global user.email "ci@nutrilogic.com"
   script:
@@ -480,7 +477,7 @@ update-nginx-manifest:
       
     - |
       echo "📊 Reading semantic version from build artifacts..."
-      SEMVER_TAG=$(grep "semver_tag=" build-flags/nginx_built | cut -d'=' -f2)
+      SEMVER_TAG=$(grep "semver_tag=" build-flags/nginx_built | cut -d'=' -f2 | tr -d '\r') # tr로 숨겨진 문자 제거
       if [ -z "$SEMVER_TAG" ]; then
         echo "❌ ERROR: Could not read semver tag from build artifacts"
         exit 1
@@ -492,7 +489,7 @@ update-nginx-manifest:
       FILE_PATH_ENCODED=$(echo -n "argocd/nginx-deployment.yaml" | jq -sRr @uri)
       
       echo "📊 Checking current nginx image tag via GitLab API..."
-      CURRENT_FILE_CONTENT=$(curl --silent --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+      CURRENT_FILE_CONTENT=$(curl --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
         "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/repository/files/${FILE_PATH_ENCODED}?ref=$CI_COMMIT_REF_NAME" | \
         jq -r '.content' | base64 -d)
       
@@ -501,7 +498,7 @@ update-nginx-manifest:
         exit 1
       fi
       
-      CURRENT_TAG=$(echo "$CURRENT_FILE_CONTENT" | grep "nginx:" | sed 's/.*nginx:\([^[:space:]]*\).*/\1/')
+      CURRENT_TAG=$(echo "$CURRENT_FILE_CONTENT" | grep "nginx:" | sed 's/.*nginx:\([^[:space:]]*\).*/\1/' | tr -d '\r') # tr로 숨겨진 문자 제거
       echo "📋 Current nginx image tag: $CURRENT_TAG"
       echo "🆕 New semver tag: $SEMVER_TAG"
       
@@ -519,7 +516,7 @@ update-nginx-manifest:
       
       # GitLab API로 파일 업데이트
       API_RESPONSE=$(curl --silent --request PUT \
-        --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+        --header "JOB-TOKEN: $CI_JOB_TOKEN" \
         --header "Content-Type: application/json" \
         --data "{
           \"branch\": \"$CI_COMMIT_REF_NAME\",
@@ -542,5 +539,5 @@ update-nginx-manifest:
   only:
     - main
     - develop
-    # - dev
+    - dev
   when: on_success
