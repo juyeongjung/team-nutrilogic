@@ -59,7 +59,7 @@ build-custom-nginx:
       echo "🔍 Checking existing nginx tags..."
       
       # Docker Registry API로 태그 목록 조회
-      TAGS_RESPONSE=$(curl -s --user "gitlab-ci-token:$CI_JOB_TOKEN" \
+      TAGS_RESPONSE=$(curl -s --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
         "https://registry.gitlab.com/v2/team-nutrilogic/project-nutrilogic/nginx/tags/list")
       
       echo "📊 Registry API Response: $TAGS_RESPONSE"
@@ -209,7 +209,7 @@ build-custom-backend:
       echo "🔍 Checking existing backend tags..."
       
       # Docker Registry API로 태그 목록 조회
-      TAGS_RESPONSE=$(curl -s --user "gitlab-ci-token:$CI_JOB_TOKEN" \
+      TAGS_RESPONSE=$(curl -s --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
         "https://registry.gitlab.com/v2/team-nutrilogic/project-nutrilogic/backend/tags/list")
       
       echo "📊 Registry API Response: $TAGS_RESPONSE"
