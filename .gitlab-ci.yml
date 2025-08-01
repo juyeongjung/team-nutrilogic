@@ -181,28 +181,42 @@ build-custom-backend:
       # SemVer 계산 로직 시작
       echo "📊 Calculating semantic version using GitLab REST API..."
       
-      # CI_PROJECT_PATH를 URL 인코딩
       PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
       
-      # API 호출 (프로젝트의 모든 리포지토리 목록 가져오기)
-      API_RESPONSE=$(
-        curl --fail --silent --show-error \
-          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories"
-      )
-      
+      echo "📡 Calling GitLab Container Registry API to find backend repository..."
+      # --fail 옵션 제거, 응답 코드를 변수에 저장
+      REPO_RESPONSE=$(curl -s -w "%{http_code}" -o /dev/null --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories")
+    
+      # 여기서 REPO_RESPONSE 변수는 HTTP 상태 코드(예: 200)만 가지고 있습니다.
+    
       # 'backend' 리포지토리의 ID를 추출
-      EXISTING_REPO_ID=$(echo "$API_RESPONSE" | jq -r '.[] | select(.name | contains("backend")) | .id' | head -1)
-      
+      EXISTING_REPO_ID=$(curl -s --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories" | jq -r '.[] | select(.name | contains("backend")) | .id' | head -1)
+    
       # 'backend' 리포지토리의 존재 여부에 따라 태그 정보 가져오기
       if [ -z "$EXISTING_REPO_ID" ]; then
-        echo "📝 No backend repository found in Container Registry. Initializing with default tags."
+        echo "📝 No backend repository found in Container Registry."
         BACKEND_TAGS=""
       else
         echo "🎯 Backend repository ID found: $EXISTING_REPO_ID. Fetching tags..."
-        TAGS_RESPONSE=$(curl --fail --silent --show-error \
-          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags")
+      
+        # --fail 옵션 제거, 응답 코드와 본문을 각각 변수에 저장
+        TAGS_RESPONSE_CODE=$(curl -s -w "%{http_code}" -o /dev/null --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags")
+        TAGS_RESPONSE=$(curl -s --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags")
+      
+        echo "📊 Tags API Response Status Code: $TAGS_RESPONSE_CODE"
+        echo "📄 Tags API Raw Response:"
+        echo "$TAGS_RESPONSE"
+      
+        # 여기서 HTTP 상태 코드를 확인합니다. 401 또는 403인지 확인해 주세요.
+        if [ "$TAGS_RESPONSE_CODE" = "200" ]; then
+          # 태그 응답에서 SemVer 태그만 추출하여 정렬
+          BACKEND_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+          echo "✅ Successfully fetched tags."
+        else
+          echo "❌ ERROR: Failed to fetch tags from the API. Check permissions."
+          BACKEND_TAGS=""
+        fi
+      fi
         
         # 태그 응답에서 SemVer 태그만 추출하여 정렬
         BACKEND_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
