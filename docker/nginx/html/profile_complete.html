@@ -4,17 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>프로필 정보 완성 - NutriLogic</title>
+    <link rel="icon" type="image/png" href="public/assets/leaf_ver_favicon.png">
     <link rel="stylesheet" href="css/common.css">
     <link rel="stylesheet" href="css/profile.css">
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <div class="logo-container">
-                <div class="nutria-running">
-                    <img src="public/assets/nutria_running.gif" alt="뛰어다니는 뉴트리아" onerror="this.src='public/assets/nutrilogic_con.png'">
-                </div>
-            </div>
             <h1>프로필 정보 완성</h1>
             <p>더 나은 서비스를 위해 추가 정보를 입력해주세요</p>
         </div>
@@ -72,11 +68,37 @@
     </div>
 
     <script>
-        const API_BASE_URL = 'http://www.nutrilogic.shop/api';
+        const API_BASE_URL = 'https://www.nutrilogic.shop/api';
 
         // 페이지 로드 시 현재 사용자 정보 표시
         document.addEventListener('DOMContentLoaded', function() {
-            const user = JSON.parse(localStorage.getItem('user') || 'null');
+            // URL 파라미터에서 사용자 정보 확인
+            const urlParams = new URLSearchParams(window.location.search);
+            const userData = urlParams.get('userData');
+            
+            let user = null;
+            
+            if (userData) {
+                try {
+                    user = JSON.parse(decodeURIComponent(userData));
+                    console.log('URL에서 받은 사용자 정보:', user);
+                    
+                    // localStorage에 사용자 정보 저장
+                    localStorage.setItem('user', JSON.stringify(user));
+                    
+                    // URL에서 파라미터 제거
+                    const cleanUrl = window.location.pathname;
+                    window.history.replaceState({}, document.title, cleanUrl);
+                } catch (error) {
+                    console.error('사용자 데이터 파싱 오류:', error);
+                }
+            }
+            
+            // localStorage에서 사용자 정보 확인
+            if (!user) {
+                user = JSON.parse(localStorage.getItem('user') || 'null');
+            }
+            
             if (!user || !user.email) {
                 alert('로그인이 필요합니다.');
                 window.location.href = 'signup.html';

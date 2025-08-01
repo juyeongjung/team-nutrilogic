@@ -19,11 +19,11 @@
   font-size: 0.98rem !important;
   line-height: 1.3 !important;
   margin: 0 !important;
-  max-height: 2.6em !important;
+  max-height: 3.9em !important;
   overflow: hidden !important;
   display: -webkit-box !important;
-  -webkit-line-clamp: 2 !important;
-  line-clamp: 2 !important;
+  -webkit-line-clamp: 3 !important;
+  line-clamp: 3 !important;
   -webkit-box-orient: vertical !important;
   word-break: keep-all !important;
   text-overflow: ellipsis !important;

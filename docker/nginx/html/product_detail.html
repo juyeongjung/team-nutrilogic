@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>제품 상세 정보</title>
+  <link rel="icon" type="image/png" href="public/assets/leaf_ver_favicon.png">
   <link rel="stylesheet" href="css/common.css?v=17">
   <link rel="stylesheet" href="css/product.css">
 </head>
@@ -105,7 +106,7 @@
   <script src="js/product_detail.js"></script>
   <script>
     // API 기본 URL 전역변수
-    const API_BASE_URL = 'http://www.nutrilogic.shop/api';
+    const API_BASE_URL = 'https://www.nutrilogic.shop/api';
 
     // 로그인 상태 확인 및 버튼 토글 (빠른 로딩 + 백그라운드 업데이트)
     function checkLoginStatus() {
@@ -241,8 +242,8 @@
       const productId = new URLSearchParams(window.location.search).get('productId');
       const user = JSON.parse(localStorage.getItem('user') || 'null');
       if (!user || !user.email || !user.provider) {
-        alert('로그인이 필요합니다.');
-        window.location.href = 'index.html#login';
+        alert('즐겨찾기 기능을 사용하려면 로그인이 필요합니다.');
+        window.location.href = 'signup.html';
         return;
       }
       const email = user.email;

@@ -2,6 +2,19 @@
 
 // 전역 변수
 let categories = [];           // 증상 카테고리 목록
+
+// 백엔드 API 호출이 실패할 경우를 대비하여 증상 카테고리의 정적 리스트를 정의합니다.
+// 이 목록은 /home/oai/share/symptoms.csv에 기반하여 작성되었습니다.
+const STATIC_SYMPTOMS = [
+  { symptom_id: 1, name: '면역 관리' },
+  { symptom_id: 2, name: '혈행 관리' },
+  { symptom_id: 3, name: '혈당 관리' },
+  { symptom_id: 4, name: '체지방 관리' },
+  { symptom_id: 5, name: '콜레스테롤 관리' },
+  { symptom_id: 6, name: '피로 개선' },
+  { symptom_id: 7, name: '간 건강' }
+];
+let conversationStarted = false;
 let currentChatHistory = [];   // 챗봇 대화 기록
 let favoriteIds = [];          // 즐겨찾기된 제품 ID 목록 (메모리 관리)
 
@@ -212,40 +225,43 @@ window.showResearchPopup = function(nutrientName) {
 async function loadCategories() {
     try {
         const response = await fetch(`${API_BASE_URL}/symptoms`);
-        categories = await response.json();
-
-        const categoriesDiv = document.getElementById('category-list');
-        if (!categoriesDiv) {
-            console.log('category-list 요소가 없습니다. 이 페이지에서는 카테고리 기능을 사용하지 않습니다.');
-            return;
-        }
-        categoriesDiv.innerHTML = '';
-
-        categories.forEach(symptom => {
-            const categoryDiv = document.createElement('div');
-            categoryDiv.className = 'category';
-            categoryDiv.textContent = symptom.name;
-
-            // 클릭 시 색상 토글 + 제품 불러오기
-            categoryDiv.onclick = () => {
-                // 1. 모든 카테고리에서 'selected' 클래스 제거
-                document.querySelectorAll('.category').forEach(el => {
-                    el.classList.remove('selected');
-                });
-
-                // 2. 현재 클릭한 카테고리에 'selected' 클래스 추가
-                categoryDiv.classList.add('selected');
-
-                // 3. 해당 카테고리의 제품 불러오기
-                loadCategoryProducts(symptom.symptom_id, symptom.name);
-            };
-
-            categoriesDiv.appendChild(categoryDiv);
-        });
-
+        // 서버가 HTML이나 예기치 않은 형식의 응답을 반환하면 JSON 파싱에서 오류가 발생할 수 있습니다.
+        const json = await response.json();
+        categories = Array.isArray(json) ? json : STATIC_SYMPTOMS;
     } catch (error) {
         console.error('카테고리(증상) 로드 오류:', error);
+        // API 호출에 실패하면 정적 증상 목록을 사용합니다.
+        categories = STATIC_SYMPTOMS;
     }
+
+    const categoriesDiv = document.getElementById('category-list');
+    if (!categoriesDiv) {
+        console.log('category-list 요소가 없습니다. 이 페이지에서는 카테고리 기능을 사용하지 않습니다.');
+        return;
+    }
+    categoriesDiv.innerHTML = '';
+
+    categories.forEach(symptom => {
+        const categoryDiv = document.createElement('div');
+        categoryDiv.className = 'category';
+        categoryDiv.textContent = symptom.name;
+
+        // 클릭 시 색상 토글 + 제품 불러오기
+        categoryDiv.onclick = () => {
+            // 1. 모든 카테고리에서 'selected' 클래스 제거
+            document.querySelectorAll('.category').forEach(el => {
+                el.classList.remove('selected');
+            });
+
+            // 2. 현재 클릭한 카테고리에 'selected' 클래스 추가
+            categoryDiv.classList.add('selected');
+
+            // 3. 해당 카테고리의 제품 불러오기
+            loadCategoryProducts(symptom.symptom_id, symptom.name);
+        };
+
+        categoriesDiv.appendChild(categoryDiv);
+    });
 }
 
 
@@ -391,9 +407,6 @@ async function renderCategoryProductsByNutrient(targetId, nutrientGroups, catego
 }
 
 
-
-
-// 제품 목록 렌더링 함수 (백엔드 API 응답 구조에 맞게 수정됨, targetId, products, categoryTitle 매개변수 사용)
 // 제품 목록 렌더링 함수 (백엔드 API 응답 구조에 맞게 수정됨, targetId, products, categoryTitle 매개변수 사용)
 function renderProducts(targetId, products, categoryTitle) {
   const target = document.getElementById(targetId);
@@ -445,7 +458,6 @@ function renderProducts(targetId, products, categoryTitle) {
 
 
 
-
 // 즐겨찾기 클릭 핸들러 (클릭 이벤트와 제품 ID를 받아 서버와 통신)
 async function handleFavoriteClick(e, productId) {
   console.log('즐겨찾기 클릭됨:', productId);
@@ -455,7 +467,7 @@ async function handleFavoriteClick(e, productId) {
   const user = JSON.parse(localStorage.getItem('user') || 'null');
   if (!user || !(user.name || user.username) || !user.email || !user.provider) {
     alert('즐겨찾기 기능을 사용하려면 로그인이 필요합니다.');
-    window.open('signup.html', '_blank');
+    window.location.href = 'signup.html';
     return;
   }
   const email = user.email;
@@ -493,15 +505,20 @@ async function handleFavoriteClick(e, productId) {
 // 서버에서 사용자 정보와 즐겨찾기 불러오기 (이메일과 제공자 정보를 받아 서버에서 데이터 조회)
 async function loadUserDataFromServer(email, provider) {
   try {
-    console.log(`[DEBUG] 사용자 정보 조회 시작: ${email} (${provider})`);
+    console.log(`사용자 정보 조회: ${email} (${provider})`);
     
     // 사용자 정보 불러오기 (이메일 + Provider 조합으로 조회)
     const userResponse = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(email)}/${encodeURIComponent(provider)}`);
-    console.log(`[DEBUG] 사용자 정보 응답 상태: ${userResponse.status}`);
     
     let userData = null;
     if (userResponse.ok) {
       userData = await userResponse.json();
+      
+      // name 필드가 없으면 username을 name으로 복사
+      if (!userData.name && userData.username) {
+        userData.name = userData.username;
+      }
+      
       localStorage.setItem('user', JSON.stringify(userData));
       console.log('서버에서 사용자 정보 불러옴:', userData);
     } else {
@@ -511,11 +528,14 @@ async function loadUserDataFromServer(email, provider) {
     
     // 즐겨찾기 불러오기 (Provider 정보 포함)
     const favoritesResponse = await fetch(`${API_BASE_URL}/favorites?email=${encodeURIComponent(email)}&provider=${encodeURIComponent(provider)}`);
+    
     if (favoritesResponse.ok) {
       const favoritesData = await favoritesResponse.json();
       favoriteIds = favoritesData.map(item => item.product_id); // favoriteIds 배열에 저장
       console.log('서버에서 즐겨찾기 불러옴:', favoritesData);
       updateFavoriteStars();
+    } else {
+      console.error('즐겨찾기 조회 실패:', favoritesResponse.status);
     }
     return userData;
   } catch (error) {
@@ -570,18 +590,41 @@ function initializeChatbot() {
         text: '안녕하세요! 영양제 상담 서비스입니다. 현재 겪고 계신 증상을 자세히 설명해주세요.',
         timestamp: new Date()
     };
-    
+
+    // Restore conversationStarted flag from localStorage if present.
+    try {
+        const startedFlag = localStorage.getItem('nutrilogic-chat-started');
+        conversationStarted = startedFlag === 'true';
+    } catch (err) {
+        conversationStarted = false;
+    }
     currentChatHistory = [welcomeMessage];
     renderChatMessages();
 }
 
+// 챗봇 사용자 ID 가져오기 함수 (로컬 스토리지에서 사용자 정보를 기반으로 ID 생성)
+function getChatUserId() {
+  const KEY = 'nutrilogic-user-id';
+  let id = localStorage.getItem(KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(KEY, id);
+  }
+  return id;
+}
+
 // 챗봇 메시지 전송 함수 (사용자 입력을 받아 AI 추천 시스템에 전송하고 응답을 처리)
+
 async function handleChatSubmit() {
   const inputField = document.getElementById('chatbot-input');
-  const userMessage = inputField.value.trim();
-  if (!userMessage) return;
+  inputField.disabled = true;
 
-  // 사용자 메시지 추가
+  const userMessage = inputField.value.trim();
+  if (!userMessage) {
+    inputField.disabled = false;
+    return;
+  }
+
   currentChatHistory.push({
     type: 'user',
     text: userMessage,
@@ -590,32 +633,119 @@ async function handleChatSubmit() {
   renderChatMessages();
   inputField.value = '';
 
+  // Show a loading indicator while waiting for the server response
+  const loadingMsg = {
+    type: 'bot',
+    text: '추천 정보를 불러오는 중입니다...',
+    isLoading: true,
+    timestamp: new Date()
+  };
+  currentChatHistory.push(loadingMsg);
+  renderChatMessages();
+
+  const endpoint = conversationStarted ? '/followup' : '/claude';
+  const userId = getChatUserId();
+
   try {
-    const response = await fetch('http://localhost:8083/api/claude', {
+    const startTime = Date.now();
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: userMessage })
+      body: JSON.stringify({ message: userMessage, user_id: userId })
     });
-
     const result = await response.json();
+    // Ensure a minimum delay so the user sees the loading indicator.  If the
+    // response arrives too quickly, wait the remaining time.
+    const MIN_DELAY_MS = 1000;
+    const elapsed = Date.now() - startTime;
+    if (elapsed < MIN_DELAY_MS) {
+      await new Promise(resolve => setTimeout(resolve, MIN_DELAY_MS - elapsed));
+    }
 
-    // FastAPI에서 {"response": "..."} 형식으로 오기 때문에 이렇게 수정
-    const botReply = result.response || 'AI 응답이 비어 있습니다.';
+    // Remove the loading indicator
+    if (currentChatHistory.length && currentChatHistory[currentChatHistory.length - 1].isLoading) {
+      currentChatHistory.pop();
+    }
+    conversationStarted = true;
+    // Persist conversation start in localStorage so follow-up messages survive page reloads
+    try {
+      localStorage.setItem('nutrilogic-chat-started', 'true');
+    } catch (e) {
+      // ignore storage errors (e.g., in private browsing)
+    }
 
-    currentChatHistory.push({
-      type: 'bot',
-      text: botReply,
-      timestamp: new Date()
-    });
+    if (!result.success) {
+      currentChatHistory.push({
+        type: 'bot',
+        text: result.message || 'AI 응답이 비어 있습니다.',
+        timestamp: new Date()
+      });
+      renderChatMessages();
+      inputField.disabled = false;
+      return;
+    }
+
+    const data = result.data || {};
+
+    if (data.grouped_products) {
+      // grouped_products 응답을 그대로 전달하여 렌더러가 카드 형식으로 출력하도록 함
+      currentChatHistory.push({
+        type: 'bot',
+        text: {
+          grouped_products: data.grouped_products,
+          missing_nutrients: data.missing_nutrients || []
+        },
+        timestamp: new Date()
+      });
+      // After showing product recommendations, prompt the user for additional questions
+      currentChatHistory.push({
+        type: 'bot',
+        text: '추가적으로 궁금한 증상이 있으신가요?',
+        timestamp: new Date()
+      });
+      // Reset conversation state to start a new chat on the next user input
+      conversationStarted = false;
+      try {
+        localStorage.setItem('nutrilogic-chat-started', 'false');
+      } catch (e) {}
+    } else if (data.products) {
+      currentChatHistory.push({
+        type: 'bot',
+        text: {
+          matched_symptoms: data.matched_symptoms || [],
+          products: data.products
+        },
+        timestamp: new Date()
+      });
+    } else {
+      // AI 메시지를 currentChatHistory에 먼저 넣고, isStreaming 상태 추가
+      const tempMessage = {
+        type: 'bot',
+        text: '',
+        timestamp: new Date()
+      };
+      currentChatHistory.push(tempMessage);
+      renderChatMessages(); // placeholder 렌더링
+
+      // 마지막 메시지 DOM을 가져와 타이핑 적용
+      const messagesDiv = document.getElementById('chatbot-messages');
+      const lastMessageDiv = messagesDiv.querySelectorAll('div[style*="text-align: left;"]');
+      const target = lastMessageDiv[lastMessageDiv.length - 1]?.querySelector('div');
+
+      if (target) {
+        await typeWriter(target, data.message || 'AI 응답이 비어 있습니다.', 35);
+        tempMessage.text = data.message || 'AI 응답이 비어 있습니다.'; // 최종 텍스트로 덮어쓰기
+        renderChatMessages(); // 다시 그리기
+      }
+    }
+
     renderChatMessages();
-
-    // 추후 확장: Claude 응답에 products 등 추가되면 여기에서 처리
-    // if (result.products?.length > 0) {
-    //   renderProducts("chatbot-recommend", result.products);
-    // }
-
   } catch (error) {
     console.error('에러:', error);
+    // Remove loading indicator if present
+    if (currentChatHistory.length && currentChatHistory[currentChatHistory.length - 1].isLoading) {
+      currentChatHistory.pop();
+    }
     currentChatHistory.push({
       type: 'bot',
       text: '서버 오류로 응답을 받지 못했습니다. 잠시 후 다시 시도해주세요.',
@@ -623,8 +753,9 @@ async function handleChatSubmit() {
     });
     renderChatMessages();
   }
-}
 
+  inputField.disabled = false;
+}
 
 
 // 챗봇 메시지 렌더링 함수 (currentChatHistory 배열의 메시지들을 화면에 표시)
@@ -661,22 +792,52 @@ function renderChatMessages() {
             } 
             
             else if (typeof message.text === 'object') {
-                const symptoms = message.text.matched_symptoms?.join(", ") || "해당 없음";
-
-                const productsHTML = (message.text.products || []).map(p => `
-                    <div style="border: 1px solid #ccc; padding: 8px; margin-top: 8px; border-radius: 8px;">
-                        <strong>${p.product_name}</strong><br>
-                        <span style="font-size: 0.9rem;">${p.manufacturer}</span><br>
-                        <img src="${p.image_url}" alt="${p.product_name}" style="max-width: 120px; margin: 6px 0;"><br>
-                        <a href="${p.product_url}" target="_blank" style="color: #007BFF;">제품 보러가기</a>
-                    </div>
-                `).join("") || "<div>추천된 제품이 없습니다.</div>";
-
-                content = `
-                    <div style="margin-bottom: 6px;"><strong>🧬 매칭된 증상:</strong> ${symptoms}</div>
-                    <div><strong>💊 추천 제품:</strong></div>
-                    ${productsHTML}
-                `;
+                // grouped_products가 있는 경우 영양소별 카드 형태로 렌더링
+                if (message.text.grouped_products) {
+                    const grouped = message.text.grouped_products;
+                    const missingList = message.text.missing_nutrients || [];
+                    let html = '';
+                    Object.keys(grouped).forEach(nutrient => {
+                        const cards = grouped[nutrient].map(p => `
+                            <div style="flex: 0 0 180px; border: 1px solid #e0e0e0; border-radius: 10px; padding: 10px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.06);">
+                                <img src="${p.image_url}" alt="${p.product_name}" style="width: 100%; height: 120px; object-fit: contain; margin-bottom: 8px; border-radius: 4px;">
+                                <strong style="font-size: 0.9rem; display: block; margin-bottom: 4px;">${p.product_name}</strong>
+                                <span style="font-size: 0.8rem; color: #666; display: block; margin-bottom: 6px;">${p.manufacturer}</span>
+                                <a href="https://www.nutrilogic.shop/product_detail.html?productId=${p.product_id}" style="color: #007BFF; text-decoration: none; font-size: 0.8rem;">제품 보러가기</a>
+                            </div>
+                        `).join('');
+                        html += `
+                            <div style="margin-bottom: 6px; font-weight: bold;">${nutrient}</div>
+                            <div style="display: flex; overflow-x: auto; gap: 10px; padding-bottom: 8px;">
+                                ${cards}
+                            </div>
+                        `;
+                    });
+                    // 데이터가 없는 영양소 처리
+                    missingList.forEach(nutrient => {
+                        html += `
+                            <div style="margin-bottom: 4px; font-weight: bold;">${nutrient}</div>
+                            <div>해당 영양제품은 현재 추천 데이터가 없습니다. 차후 업데이트로 추가하도록 하겠습니다.</div>
+                        `;
+                    });
+                    content = html;
+                } else {
+                    // 기존 로직: 매칭된 증상과 제품 목록 표시
+                    const symptoms = message.text.matched_symptoms?.join(", ") || "해당 없음";
+                    const productsHTML = (message.text.products || []).map(p => `
+                        <div style="border: 1px solid #ccc; padding: 8px; margin-top: 8px; border-radius: 8px;">
+                            <strong>${p.product_name}</strong><br>
+                            <span style="font-size: 0.9rem;">${p.manufacturer}</span><br>
+                            <img src="${p.image_url}" alt="${p.product_name}" style="max-width: 120px; margin: 6px 0;"><br>
+                            <a href="${p.product_url}" target="_blank" style="color: #007BFF;">제품 보러가기</a>
+                        </div>
+                    `).join("") || "<div>추천된 제품이 없습니다.</div>";
+                    content = `
+                        <div style="margin-bottom: 6px;"><strong>🧬 매칭된 증상:</strong> ${symptoms}</div>
+                        <div><strong>💊 추천 제품:</strong></div>
+                        ${productsHTML}
+                    `;
+                }
             }
 
             return `
@@ -725,4 +886,11 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-
+// 한 글자씩 출력하는 타이핑 효과 함수
+async function typeWriter(targetElement, text, delay = 30) {
+  targetElement.innerHTML = '';
+  for (let i = 0; i < text.length; i++) {
+    targetElement.innerHTML += text.charAt(i);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+}

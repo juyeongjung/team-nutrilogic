@@ -113,7 +113,7 @@ async function renderProductDetail() {
 
     renderNutritionFacts(data.nutri_fact);
     renderUsageSteps(data.product_take);
-    renderBenefits(data.warnings);
+    renderBenefits(data.benefit);
     document.getElementById('nutrient-warnings').textContent = data.warnings || '해당 정보가 없습니다.';
     document.getElementById('nutrient-interactions').textContent = data.interactions || '해당 정보가 없습니다.';
 
@@ -148,7 +148,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         e.stopPropagation();
         
         // 즐겨찾기 클릭 시에만 로그인 체크
-        if (!user || !user.email) {
+        const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+        if (!currentUser || !currentUser.email) {
             alert('즐겨찾기 기능을 사용하려면 로그인이 필요합니다.');
             window.location.href = 'signup.html';
             return;
@@ -159,14 +160,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             await fetch(`${API_BASE_URL}/favorites`, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: user.email, provider: user.provider, product_id: productId })
+                body: JSON.stringify({ email: currentUser.email, provider: currentUser.provider, product_id: productId })
             });
         } else {
             // 즐겨찾기 추가 (서버에서 POST 요청)
             await fetch(`${API_BASE_URL}/favorites`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: user.email, provider: user.provider, product_id: productId })
+                body: JSON.stringify({ email: currentUser.email, provider: currentUser.provider, product_id: productId })
             });
         }
         await loadFavoritesFromServer(); // 서버에서 즐겨찾기 목록을 다시 불러와서 별 상태 갱신
