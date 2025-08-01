@@ -39,6 +39,7 @@ build-custom-nginx:
     - docker:dind
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_JOB_TOKEN $REGISTRY
+    - apk add --no-cache git sed curl jq
   script:
     - |
       # Check for file changes in the Nginx directory
