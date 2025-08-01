@@ -1,5 +1,5 @@
 # .gitlab-ci.yml - Nutrilogic GitOps CI/CD with Semver Automation
-# Features: SHA + Semver dual tagging, ArgoCD automation, Build optimization
+# Features: SHA + Semver dual tagging, ArgoCD automation, Build optimization, Debug support
 
 stages:
   - validate
@@ -51,56 +51,149 @@ build-custom-nginx:
       fi
     - echo "🏗️ Building custom Nginx image..."
     - |
-      echo "📊 Calculating semantic version from Container Registry..."
+      echo "🔍 Debugging Container Registry API response..."
       
-      # Container Registry에서 기존 nginx 태그 조회
-      EXISTING_TAGS=$(curl -s --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-        "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories" | \
-        jq -r '.[] | select(.name | contains("nginx")) | .id' | head -1)
+      # API 호출 with detailed response info
+      echo "📡 Calling GitLab Container Registry API..."
+      API_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+        "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories")
       
-      if [ -n "$EXISTING_TAGS" ]; then
-        NGINX_TAGS=$(curl -s --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories/$EXISTING_TAGS/tags" | \
-          jq -r '.[].name' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+      # HTTP 상태 코드 추출
+      HTTP_CODE=$(echo "$API_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
+      RESPONSE_BODY=$(echo "$API_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
+      
+      echo "📊 HTTP Status Code: $HTTP_CODE"
+      echo "📏 Response Length: $(echo -n "$RESPONSE_BODY" | wc -c) characters"
+      echo "📄 Raw Response Body:"
+      echo "[$RESPONSE_BODY]"
+      echo ""
+      
+      # 응답 분석 및 처리
+      case "$HTTP_CODE" in
+        200)
+          echo "✅ HTTP 200 OK"
+          if echo "$RESPONSE_BODY" | jq empty 2>/dev/null; then
+            JSON_TYPE=$(echo "$RESPONSE_BODY" | jq -r 'type')
+            echo "📋 JSON Type: $JSON_TYPE"
+            
+            if [ "$JSON_TYPE" = "array" ]; then
+              ARRAY_LENGTH=$(echo "$RESPONSE_BODY" | jq 'length')
+              echo "📊 Repository Count: $ARRAY_LENGTH"
+              
+              if [ "$ARRAY_LENGTH" -gt 0 ]; then
+                echo "🏪 Available Repositories:"
+                echo "$RESPONSE_BODY" | jq -r '.[].name'
+                
+                # nginx repository 찾기
+                EXISTING_REPO_ID=$(echo "$RESPONSE_BODY" | jq -r '.[] | select(.name | contains("nginx")) | .id' | head -1)
+                echo "🔍 Nginx repository ID: $EXISTING_REPO_ID"
+              else
+                echo "📝 No repositories found (empty array)"
+                EXISTING_REPO_ID=""
+              fi
+            else
+              echo "❌ Expected array but got $JSON_TYPE"
+              EXISTING_REPO_ID=""
+            fi
+          else
+            echo "❌ Invalid JSON in 200 response"
+            EXISTING_REPO_ID=""
+          fi
+          ;;
+        401)
+          echo "❌ HTTP 401 Unauthorized - Check CI_JOB_TOKEN permissions"
+          EXISTING_REPO_ID=""
+          ;;
+        403) 
+          echo "❌ HTTP 403 Forbidden - Insufficient permissions for Container Registry"
+          EXISTING_REPO_ID=""
+          ;;
+        404)
+          echo "❌ HTTP 404 Not Found - Project or Container Registry not found"
+          EXISTING_REPO_ID=""
+          ;;
+        429)
+          echo "❌ HTTP 429 Too Many Requests - Rate limited"
+          EXISTING_REPO_ID=""
+          ;;
+        *)
+          echo "❌ HTTP $HTTP_CODE - Unexpected status code"
+          EXISTING_REPO_ID=""
+          ;;
+      esac
+      
+      # 기존 태그 조회 (repository가 있는 경우만)
+      NGINX_TAGS=""
+      if [ -n "$EXISTING_REPO_ID" ]; then
+        echo "🏷️ Fetching existing nginx tags from repository ID: $EXISTING_REPO_ID"
+        
+        TAGS_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories/$EXISTING_REPO_ID/tags")
+        
+        TAGS_HTTP_CODE=$(echo "$TAGS_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
+        TAGS_BODY=$(echo "$TAGS_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
+        
+        echo "📊 Tags API HTTP Code: $TAGS_HTTP_CODE"
+        
+        if [ "$TAGS_HTTP_CODE" = "200" ] && echo "$TAGS_BODY" | jq empty 2>/dev/null; then
+          echo "📋 All existing tags:"
+          echo "$TAGS_BODY" | jq -r '.[].name' | head -10
+          
+          # Semver 패턴만 필터링
+          NGINX_TAGS=$(echo "$TAGS_BODY" | jq -r '.[].name' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+          echo "🏷️ Existing nginx semver tags: [$NGINX_TAGS]"
+        else
+          echo "⚠️ Could not fetch tags, assuming no existing tags"
+          NGINX_TAGS=""
+        fi
       else
+        echo "📝 No nginx repository found, will create first version"
         NGINX_TAGS=""
       fi
       
-      echo "Existing nginx semver tags: $NGINX_TAGS"
-      
+      # Semver 태그 결정 로직
       if [ -z "$NGINX_TAGS" ]; then
-        # 첫 번째 버전
+        echo "🆕 No semver tags found - initializing semver versioning"
+        
         if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
           SEMVER_TAG="v1.0"
-          echo "🟢 Main branch - creating first major release: $SEMVER_TAG"
+          echo "🟢 Main branch - starting with: $SEMVER_TAG"
         else
           SEMVER_TAG="v0.1"
-          echo "🔵 Dev branch - creating first minor release: $SEMVER_TAG"
+          echo "🔵 Dev branch - starting with: $SEMVER_TAG"
         fi
+        
+        echo "💡 This is the first semver tag - future builds will increment normally"
       else
-        # 기존 태그에서 다음 버전 계산
+        echo "✅ Found existing semver tags - calculating next version"
+        
         LATEST_TAG=$(echo "$NGINX_TAGS" | tail -1)
         CURRENT_MAJOR=$(echo $LATEST_TAG | sed 's/v\([0-9]*\)\.[0-9]*/\1/')
         CURRENT_MINOR=$(echo $LATEST_TAG | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
         
-        echo "Latest nginx tag: $LATEST_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
+        echo "📊 Latest: $LATEST_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
         
         if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
-          # Main 브랜치: 메이저 버전 증가
           NEW_MAJOR=$((CURRENT_MAJOR + 1))
           NEW_MINOR=0
           SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🟢 Main branch - creating major release: $SEMVER_TAG"
+          echo "🟢 Main branch - major release: $SEMVER_TAG"
         else
-          # Dev 브랜치: 마이너 버전 증가
           NEW_MAJOR=$CURRENT_MAJOR
           NEW_MINOR=$((CURRENT_MINOR + 1))
           SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🔵 Dev branch - creating minor release: $SEMVER_TAG"
+          echo "🔵 Dev branch - minor release: $SEMVER_TAG"
         fi
       fi
       
-      echo "Nginx build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
+      # 최종 확인
+      if [ -z "$SEMVER_TAG" ]; then
+        echo "❌ ERROR: Could not determine semver tag"
+        exit 1
+      fi
+      
+      echo "🎯 Final semver tag: $SEMVER_TAG"
+      echo "📋 Tags to be created: $IMAGE_TAG (SHA), $SEMVER_TAG (Semver), $LATEST_TAG"
     - |
       # Nginx용 Dockerfile 생성
       mkdir -p build/nginx
@@ -174,56 +267,149 @@ build-custom-backend:
       fi
     - echo "🏗️ Building custom Backend image..."
     - |
-      echo "📊 Calculating semantic version from Container Registry..."
+      echo "🔍 Debugging Container Registry API response for Backend..."
       
-      # Container Registry에서 기존 백엔드 태그 조회
-      EXISTING_TAGS=$(curl -s --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-        "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories" | \
-        jq -r '.[] | select(.name | contains("backend")) | .id' | head -1)
+      # API 호출 with detailed response info
+      echo "📡 Calling GitLab Container Registry API..."
+      API_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+        "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories")
       
-      if [ -n "$EXISTING_TAGS" ]; then
-        BACKEND_TAGS=$(curl -s --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
-          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories/$EXISTING_TAGS/tags" | \
-          jq -r '.[].name' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+      # HTTP 상태 코드 추출
+      HTTP_CODE=$(echo "$API_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
+      RESPONSE_BODY=$(echo "$API_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
+      
+      echo "📊 HTTP Status Code: $HTTP_CODE"
+      echo "📏 Response Length: $(echo -n "$RESPONSE_BODY" | wc -c) characters"
+      echo "📄 Raw Response Body:"
+      echo "[$RESPONSE_BODY]"
+      echo ""
+      
+      # 응답 분석 및 처리
+      case "$HTTP_CODE" in
+        200)
+          echo "✅ HTTP 200 OK"
+          if echo "$RESPONSE_BODY" | jq empty 2>/dev/null; then
+            JSON_TYPE=$(echo "$RESPONSE_BODY" | jq -r 'type')
+            echo "📋 JSON Type: $JSON_TYPE"
+            
+            if [ "$JSON_TYPE" = "array" ]; then
+              ARRAY_LENGTH=$(echo "$RESPONSE_BODY" | jq 'length')
+              echo "📊 Repository Count: $ARRAY_LENGTH"
+              
+              if [ "$ARRAY_LENGTH" -gt 0 ]; then
+                echo "🏪 Available Repositories:"
+                echo "$RESPONSE_BODY" | jq -r '.[].name'
+                
+                # backend repository 찾기
+                EXISTING_REPO_ID=$(echo "$RESPONSE_BODY" | jq -r '.[] | select(.name | contains("backend")) | .id' | head -1)
+                echo "🔍 Backend repository ID: $EXISTING_REPO_ID"
+              else
+                echo "📝 No repositories found (empty array)"
+                EXISTING_REPO_ID=""
+              fi
+            else
+              echo "❌ Expected array but got $JSON_TYPE"
+              EXISTING_REPO_ID=""
+            fi
+          else
+            echo "❌ Invalid JSON in 200 response"
+            EXISTING_REPO_ID=""
+          fi
+          ;;
+        401)
+          echo "❌ HTTP 401 Unauthorized - Check CI_JOB_TOKEN permissions"
+          EXISTING_REPO_ID=""
+          ;;
+        403) 
+          echo "❌ HTTP 403 Forbidden - Insufficient permissions for Container Registry"
+          EXISTING_REPO_ID=""
+          ;;
+        404)
+          echo "❌ HTTP 404 Not Found - Project or Container Registry not found"
+          EXISTING_REPO_ID=""
+          ;;
+        429)
+          echo "❌ HTTP 429 Too Many Requests - Rate limited"
+          EXISTING_REPO_ID=""
+          ;;
+        *)
+          echo "❌ HTTP $HTTP_CODE - Unexpected status code"
+          EXISTING_REPO_ID=""
+          ;;
+      esac
+      
+      # 기존 태그 조회 (repository가 있는 경우만)
+      BACKEND_TAGS=""
+      if [ -n "$EXISTING_REPO_ID" ]; then
+        echo "🏷️ Fetching existing backend tags from repository ID: $EXISTING_REPO_ID"
+        
+        TAGS_RESPONSE=$(curl -s -w "HTTP_CODE:%{http_code}" --header "PRIVATE-TOKEN: $CI_JOB_TOKEN" \
+          "https://gitlab.com/api/v4/projects/$CI_PROJECT_ID/registry/repositories/$EXISTING_REPO_ID/tags")
+        
+        TAGS_HTTP_CODE=$(echo "$TAGS_RESPONSE" | grep -o "HTTP_CODE:[0-9]*" | cut -d: -f2)
+        TAGS_BODY=$(echo "$TAGS_RESPONSE" | sed 's/HTTP_CODE:[0-9]*$//')
+        
+        echo "📊 Tags API HTTP Code: $TAGS_HTTP_CODE"
+        
+        if [ "$TAGS_HTTP_CODE" = "200" ] && echo "$TAGS_BODY" | jq empty 2>/dev/null; then
+          echo "📋 All existing tags:"
+          echo "$TAGS_BODY" | jq -r '.[].name' | head -10
+          
+          # Semver 패턴만 필터링
+          BACKEND_TAGS=$(echo "$TAGS_BODY" | jq -r '.[].name' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V)
+          echo "🏷️ Existing backend semver tags: [$BACKEND_TAGS]"
+        else
+          echo "⚠️ Could not fetch tags, assuming no existing tags"
+          BACKEND_TAGS=""
+        fi
       else
+        echo "📝 No backend repository found, will create first version"
         BACKEND_TAGS=""
       fi
       
-      echo "Existing backend semver tags: $BACKEND_TAGS"
-      
+      # Semver 태그 결정 로직
       if [ -z "$BACKEND_TAGS" ]; then
-        # 첫 번째 버전
+        echo "🆕 No semver tags found - initializing semver versioning"
+        
         if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
           SEMVER_TAG="v1.0"
-          echo "🟢 Main branch - creating first major release: $SEMVER_TAG"
+          echo "🟢 Main branch - starting with: $SEMVER_TAG"
         else
           SEMVER_TAG="v0.1"
-          echo "🔵 Dev branch - creating first minor release: $SEMVER_TAG"
+          echo "🔵 Dev branch - starting with: $SEMVER_TAG"
         fi
+        
+        echo "💡 This is the first semver tag - future builds will increment normally"
       else
-        # 기존 태그에서 다음 버전 계산
+        echo "✅ Found existing semver tags - calculating next version"
+        
         LATEST_TAG=$(echo "$BACKEND_TAGS" | tail -1)
         CURRENT_MAJOR=$(echo $LATEST_TAG | sed 's/v\([0-9]*\)\.[0-9]*/\1/')
         CURRENT_MINOR=$(echo $LATEST_TAG | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
         
-        echo "Latest backend tag: $LATEST_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
+        echo "📊 Latest: $LATEST_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
         
         if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
-          # Main 브랜치: 메이저 버전 증가
           NEW_MAJOR=$((CURRENT_MAJOR + 1))
           NEW_MINOR=0
           SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🟢 Main branch - creating major release: $SEMVER_TAG"
+          echo "🟢 Main branch - major release: $SEMVER_TAG"
         else
-          # Dev 브랜치: 마이너 버전 증가
           NEW_MAJOR=$CURRENT_MAJOR
           NEW_MINOR=$((CURRENT_MINOR + 1))
           SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🔵 Dev branch - creating minor release: $SEMVER_TAG"
+          echo "🔵 Dev branch - minor release: $SEMVER_TAG"
         fi
       fi
       
-      echo "Backend build will create tags: $IMAGE_TAG (SHA) and $SEMVER_TAG (Semver)"
+      # 최종 확인
+      if [ -z "$SEMVER_TAG" ]; then
+        echo "❌ ERROR: Could not determine semver tag"
+        exit 1
+      fi
+      
+      echo "🎯 Final semver tag: $SEMVER_TAG"
+      echo "📋 Tags to be created: $IMAGE_TAG (SHA), $SEMVER_TAG (Semver), $LATEST_TAG"
     - |
       # Backend용 Dockerfile 생성
       mkdir -p build/backend
