@@ -40,128 +40,126 @@ build-custom-nginx:
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_JOB_TOKEN $REGISTRY
     - apk add --no-cache git sed curl jq
-  script:
-    - |
-      # Check for file changes in the Nginx directory
-      if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/nginx/"; then
-        echo "🏗️ Nginx files changed, building custom Nginx image..."
+  script: |
+    # Nginx 관련 파일 변경사항 확인
+    if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/nginx/"; then
+      echo "🏗️ Nginx files changed, building custom Nginx image..."
+    else
+      echo "⏭️ No Nginx changes detected, skipping build"
+      exit 0
+    fi
+    
+    echo "🏗️ Building custom Nginx image..."
+    echo "📊 Calculating semantic version using GitLab REST API..."
+    
+    # CI_PROJECT_PATH를 URL 인코딩
+    PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
+    
+    # API 호출 (프로젝트의 모든 리포지토리 목록 가져오기)
+    API_RESPONSE=$(
+      curl --fail --silent --show-error \
+        --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories"
+    )
+    
+    # 'nginx' 리포지토리의 ID를 추출
+    EXISTING_REPO_ID=$(echo "$API_RESPONSE" | jq -r '.[] | select(.name | contains("nginx")) | .id' | head -1)
+    
+    # 'nginx' 리포지토리의 존재 여부에 따라 태그 정보 가져오기
+    if [ -z "$EXISTING_REPO_ID" ]; then
+      echo "📝 No nginx repository found in Container Registry. Initializing with default tags."
+      NGINX_TAGS=""
+    else
+      echo "🎯 Nginx repository ID found: $EXISTING_REPO_ID. Fetching tags with per_page=100..."
+      
+      TAGS_RESPONSE=$(curl --fail --silent --show-error \
+        --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
+      
+      # jq에서 추출한 태그 목록에서 carriage return(`\r`) 문자를 제거하고 정규식으로 필터링
+      NGINX_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | tr -d '\r' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
+      
+      if [ -n "$NGINX_TAGS" ]; then
+        echo "✅ Successfully fetched all semver tags."
+        echo "💡 Found SemVer tags: $NGINX_TAGS"
       else
-        echo "⏭️ No Nginx changes detected, skipping build"
-        exit 0
+        echo "📝 No semver tags found in the registry."
       fi
-      
-      echo "🏗️ Building custom Nginx image..."
-      echo "📊 Calculating semantic version using GitLab REST API..."
-      
-      # URL encode the project path
-      PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
-      
-      # Fetch all repositories to find the Nginx repo ID
-      API_RESPONSE=$(
-        curl --fail --silent --show-error \
-          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories"
-      )
-      
-      # Extract the ID of the 'nginx' repository
-      EXISTING_REPO_ID=$(echo "$API_RESPONSE" | jq -r '.[] | select(.name | contains("nginx")) | .id' | head -1)
-      
-      # Fetch tags based on repository existence
-      if [ -z "$EXISTING_REPO_ID" ]; then
-        echo "📝 No nginx repository found in Container Registry. Initializing with default tags."
-        NGINX_TAGS=""
+    fi
+    
+    # Semver 태그 결정 로직
+    if [ -z "$NGINX_TAGS" ]; then
+      echo "🆕 No semver tags found - initializing semver versioning"
+      if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+        SEMVER_TAG="v1.0"
+        echo "🟢 Main branch - starting with: $SEMVER_TAG"
       else
-        echo "🎯 Nginx repository ID found: $EXISTING_REPO_ID. Fetching tags with per_page=100..."
-        
-        TAGS_RESPONSE=$(curl --fail --silent --show-error \
-          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
-        
-        # Filter for SemVer tags and remove carriage returns
-        NGINX_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | tr -d '\r' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
-        
-        if [ -n "$NGINX_TAGS" ]; then
-          echo "✅ Successfully fetched all semver tags."
-          echo "💡 Found SemVer tags: $NGINX_TAGS"
-        else
-          echo "📝 No semver tags found in the registry."
-        fi
+        SEMVER_TAG="v0.1"
+        echo "🔵 Dev branch - starting with: $SEMVER_TAG"
       fi
-      
-      # Determine the SemVer tag
-      if [ -z "$NGINX_TAGS" ]; then
-        echo "🆕 No semver tags found - initializing semver versioning"
-        if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
-          SEMVER_TAG="v1.0"
-          echo "🟢 Main branch - starting with: $SEMVER_TAG"
-        else
-          SEMVER_TAG="v0.1"
-          echo "🔵 Dev branch - starting with: $SEMVER_TAG"
-        fi
-        echo "💡 This is the first semver tag - future builds will increment normally"
+      echo "💡 This is the first semver tag - future builds will increment normally"
+    else
+      echo "✅ Found existing semver tags - calculating next version"
+      LATEST_SEMVER_TAG=$(echo "$NGINX_TAGS" | tail -1)
+      CURRENT_MAJOR=$(echo $LATEST_SEMVER_TAG | sed 's/v\([0-9]*\)\.[0-9]*/\1/')
+      CURRENT_MINOR=$(echo $LATEST_SEMVER_TAG | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
+      echo "📊 Latest: $LATEST_SEMVER_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
+      if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+        NEW_MAJOR=$((CURRENT_MAJOR + 1))
+        NEW_MINOR=0
+        SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+        echo "🟢 Main branch - major release: $SEMVER_TAG"
       else
-        echo "✅ Found existing semver tags - calculating next version"
-        LATEST_SEMVER_TAG=$(echo "$NGINX_TAGS" | tail -1)
-        CURRENT_MAJOR=$(echo $LATEST_SEMVER_TAG | sed 's/v\([0-9]*\)\.[0-9]*/\1/')
-        CURRENT_MINOR=$(echo $LATEST_SEMVER_TAG | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
-        echo "📊 Latest: $LATEST_SEMVER_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
-        if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
-          NEW_MAJOR=$((CURRENT_MAJOR + 1))
-          NEW_MINOR=0
-          SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🟢 Main branch - major release: $SEMVER_TAG"
-        else
-          NEW_MAJOR=$CURRENT_MAJOR
-          NEW_MINOR=$((CURRENT_MINOR + 1))
-          SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🔵 Dev branch - minor release: $SEMVER_TAG"
-        fi
+        NEW_MAJOR=$CURRENT_MAJOR
+        NEW_MINOR=$((CURRENT_MINOR + 1))
+        SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+        echo "🔵 Dev branch - minor release: $SEMVER_TAG"
       fi
-      
-      if [ -z "$SEMVER_TAG" ]; then
-        echo "❌ ERROR: Could not determine semver tag"
-        exit 1
-      fi
-      
-      echo "🎯 Final semver tag: $SEMVER_TAG"
-      
-      # Nginx용 Dockerfile 생성
-      - mkdir -p build/nginx
-      - |
-        cat > build/nginx/Dockerfile << 'EOF'
-        FROM nginx:alpine
-        COPY conf.d/ /etc/nginx/conf.d/
-        COPY html/ /usr/share/nginx/html/
-        # COPY ssl/ /etc/nginx/ssl/ (나중에 필요 시 주석해제)
-        RUN nginx -t
-        LABEL nutrilogic.service="nginx"
-        LABEL nutrilogic.build.date="2024-01-01"
-        EXPOSE 80 443
-        EOF
-      
-      # 빌드 정보 레이블을 별도로 추가
-      - echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
-      - echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/nginx/Dockerfile
-      
-      # 설정 파일 복사
-      - cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
-      - cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
-      # - cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl (나중에 필요 시 주석해제)
-      
-      # 이미지 빌드 및 푸시 (SHA, SemVer, latest 태그)
-      - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
-      - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG build/nginx/
-      - docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG build/nginx/
-      - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG
-      - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG
-      - docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
-      
-      # artifacts를 위한 파일 생성 및 semver_tag 저장
-      - mkdir -p build-flags
-      - echo "nginx built at $(date)" > build-flags/nginx_built
-      - echo "semver_tag=$SEMVER_TAG" >> build-flags/nginx_built
-      
-      - echo "✅ Custom Nginx image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
+    fi
+    
+    if [ -z "$SEMVER_TAG" ]; then
+      echo "❌ ERROR: Could not determine semver tag"
+      exit 1
+    fi
+    
+    echo "🎯 Final semver tag: $SEMVER_TAG"
+    
+    # Nginx용 Dockerfile 생성
+    mkdir -p build/nginx
+    cat > build/nginx/Dockerfile << 'EOF'
+    FROM nginx:alpine
+    COPY conf.d/ /etc/nginx/conf.d/
+    COPY html/ /usr/share/nginx/html/
+    # COPY ssl/ /etc/nginx/ssl/ (나중에 필요 시 주석해제)
+    RUN nginx -t
+    LABEL nutrilogic.service="nginx"
+    LABEL nutrilogic.build.date="2024-01-01"
+    EXPOSE 80 443
+    EOF
+    
+    # 빌드 정보 레이블을 별도로 추가
+    echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/nginx/Dockerfile
+    echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/nginx/Dockerfile
+    
+    # 설정 파일 복사 (있는 경우만)
+    cp -r docker/nginx/conf.d build/nginx/ 2>/dev/null || mkdir -p build/nginx/conf.d
+    cp -r docker/nginx/html build/nginx/ 2>/dev/null || mkdir -p build/nginx/html
+    # cp -r docker/nginx/ssl build/nginx/ 2>/dev/null || mkdir -p build/nginx/ssl (나중에 필요 시 주석해제)
+    
+    # 이미지 빌드 및 푸시 (SHA, SemVer, latest 태그)
+    docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG build/nginx/
+    docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG build/nginx/
+    docker build -t $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG build/nginx/
+    docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$IMAGE_TAG
+    docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$SEMVER_TAG
+    docker push $REGISTRY/$CI_PROJECT_PATH/nginx:$LATEST_TAG
+    
+    # artifacts를 위한 파일 생성 및 semver_tag 저장
+    mkdir -p build-flags
+    echo "nginx built at $(date)" > build-flags/nginx_built
+    echo "semver_tag=$SEMVER_TAG" >> build-flags/nginx_built
+    
+    echo "✅ Custom Nginx image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
   artifacts:
     paths:
       - build-flags/nginx_built
