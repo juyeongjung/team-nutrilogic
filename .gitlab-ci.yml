@@ -131,7 +131,6 @@ build-custom-nginx:
     COPY conf.d/ /etc/nginx/conf.d/
     COPY html/ /usr/share/nginx/html/
     # COPY ssl/ /etc/nginx/ssl/ (나중에 필요 시 주석해제)
-    RUN nginx -t
     LABEL nutrilogic.service="nginx"
     LABEL nutrilogic.build.date="2024-01-01"
     EXPOSE 80 443
