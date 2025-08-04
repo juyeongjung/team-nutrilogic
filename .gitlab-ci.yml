@@ -486,14 +486,18 @@ update-nginx-manifest:
       
       echo "📊 Checking current nginx image tag via GitLab API..."
 
-      # curl과 jq를 분리하여 더 명확한 오류 메시지를 출력하도록 수정
-      API_FILE_RESPONSE=$(curl --fail --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+      # --fail 옵션을 제거하여 오류 발생 시에도 API 응답을 확인할 수 있도록 수정
+      API_FILE_RESPONSE=$(curl --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
         "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/repository/files/${FILE_PATH_ENCODED}?ref=$CI_COMMIT_REF_NAME")
       
-      # curl 명령어가 실패했는지 확인 (예: 404 Not Found)
-      if [ $? -ne 0 ]; then
+      # API 응답의 HTTP 상태 코드를 가져오기
+      HTTP_STATUS=$(echo "$API_FILE_RESPONSE" | jq -r '.message // "200"')
+      
+      # API 응답을 통해 오류가 있었는지 확인
+      if [ "$HTTP_STATUS" != "200" ]; then
         echo "❌ ERROR: Failed to fetch nginx-deployment.yaml from GitLab API."
-        echo "Possible reasons: File does not exist, incorrect path, or insufficient permissions."
+        echo "API Response (for debugging):"
+        echo "$API_FILE_RESPONSE"
         exit 1
       fi
       
