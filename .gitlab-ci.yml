@@ -490,7 +490,7 @@ update-nginx-manifest:
       echo "📊 Checking current nginx image tag via GitLab API..."
 
       # --fail 옵션을 제거하여 오류 발생 시에도 API 응답을 확인할 수 있도록 수정
-      API_FILE_RESPONSE=$(curl --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+      API_FILE_RESPONSE=$(curl -v --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
         "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/repository/files/${FILE_PATH_ENCODED}?ref=$CI_COMMIT_REF_NAME")
       
       # API 응답의 HTTP 상태 코드를 가져오기
