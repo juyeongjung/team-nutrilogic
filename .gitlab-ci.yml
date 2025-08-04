@@ -484,6 +484,9 @@ update-nginx-manifest:
       PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
       FILE_PATH_ENCODED=$(echo -n "argocd/nginx-deployment.yaml" | jq -sRr @uri)
       
+      # 디버깅을 위한 인코딩된 프로젝트 경로를 출력
+      echo "🐛 Debug: Encoded project path is '$PROJECT_PATH_ENCODED'"
+
       echo "📊 Checking current nginx image tag via GitLab API..."
 
       # --fail 옵션을 제거하여 오류 발생 시에도 API 응답을 확인할 수 있도록 수정
