@@ -485,12 +485,27 @@ update-nginx-manifest:
       FILE_PATH_ENCODED=$(echo -n "argocd/nginx-deployment.yaml" | jq -sRr @uri)
       
       echo "📊 Checking current nginx image tag via GitLab API..."
-      CURRENT_FILE_CONTENT=$(curl --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-        "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/repository/files/${FILE_PATH_ENCODED}?ref=$CI_COMMIT_REF_NAME" | \
-        jq -r '.content' | base64 -d)
+
+      # curl과 jq를 분리하여 더 명확한 오류 메시지를 출력하도록 수정
+      API_FILE_RESPONSE=$(curl --fail --silent --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+        "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/repository/files/${FILE_PATH_ENCODED}?ref=$CI_COMMIT_REF_NAME")
       
-      if [ $? -ne 0 ] || [ -z "$CURRENT_FILE_CONTENT" ]; then
-        echo "❌ ERROR: Could not fetch nginx-deployment.yaml from GitLab API"
+      # curl 명령어가 실패했는지 확인 (예: 404 Not Found)
+      if [ $? -ne 0 ]; then
+        echo "❌ ERROR: Failed to fetch nginx-deployment.yaml from GitLab API."
+        echo "Possible reasons: File does not exist, incorrect path, or insufficient permissions."
+        exit 1
+      fi
+      
+      # API 응답을 jq로 파싱
+      CURRENT_FILE_CONTENT=$(echo "$API_FILE_RESPONSE" | jq -r '.content' | base64 -d)
+      
+      # jq 명령어가 실패했는지 확인
+      if [ $? -ne 0 ]; then
+        echo "❌ ERROR: Failed to parse GitLab API response for nginx-deployment.yaml."
+        echo "This might be due to an invalid JSON response from the API (e.g., an HTML error page)."
+        echo "API Response for debugging:"
+        echo "$API_FILE_RESPONSE"
         exit 1
       fi
       
