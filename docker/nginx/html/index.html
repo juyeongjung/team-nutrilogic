@@ -424,22 +424,22 @@
       target.innerHTML = html;
     }
 
-    // ==================== FDA 팝업 관리 ====================
-    // FDA 팝업 표시 (영양성분 정보 및 연구결과 표시용)
+    // ==================== 논문 팝업 관리 ====================
+    // 논문 팝업 표시 (영양성분 정보 및 연구결과 표시용)
     function showFDAPopup() {
       const overlay = document.getElementById('fda-popup-overlay');
       overlay.style.display = 'flex';
       document.body.style.overflow = 'hidden';
     }
     
-    // FDA 팝업 숨기기
+    // 논문 팝업 숨기기
     function hideFDAPopup() {
       const overlay = document.getElementById('fda-popup-overlay');
       overlay.style.display = 'none';
       document.body.style.overflow = 'auto';
     }
     
-    // 영양성분별 FDA 팝업 표시 (영양성분 상세 정보)
+    // 영양성분별 논문 팝업 표시 (영양성분 상세 정보)
     function showNutrientFDAPopup(nutrientKey) {
       const nutrientData = window.FDA_NUTRIENT_DATA ? window.FDA_NUTRIENT_DATA[nutrientKey] : null;
       if (!nutrientData) return;
