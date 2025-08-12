@@ -30,6 +30,6 @@ conda create -y -n flask python=3.12
 
 # 3. 패키지 설치
 ~/miniconda3/bin/conda run -n flask conda install -y flask flask-restful flask-cors pymysql
-~/miniconda3/bin/conda run -n flask pip install flask_sqlalchemy mysql-connector-python httpie gunicorn
+~/miniconda3/bin/conda run -n flask pip install flask_sqlalchemy mysql-connector-python httpie gunicorn python-dotenv flask-session requests
 
 echo 'all install successfully!!'
