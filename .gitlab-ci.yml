@@ -1,11 +1,8 @@
-# .gitlab-ci.yml - Nutrilogic GitOps CI/CD with Semver Automation
-# Features: SHA + Semver dual tagging, ArgoCD automation, Build optimization, Debug support
+# Docker compose환경 -> k8s 마이그레이션을 위한 이미지화 CI Pipeline
 
 stages:
   - validate
   - build-images
-  - test-images
-  - update-argocd-manifests
 
 variables:
   DOCKER_DRIVER: overlay2
@@ -14,16 +11,16 @@ variables:
   IMAGE_TAG: $CI_COMMIT_SHORT_SHA
   LATEST_TAG: latest
 
-# ==================== VALIDATE STAGE ====================
+# ==================== 검증 단계 ====================
 validate-compose:
   stage: validate
   image: docker:latest
   services:
     - docker:dind
   script:
-    - echo "📋 Validating Docker Compose configuration..."
+    - echo "Docker Compose 구성 검증 중..."
     - docker-compose config
-    - echo "✅ Docker Compose syntax validation passed!"
+    - echo "Docker Compose 구성 검증 통과되었습니다!"
   tags:
     - docker
   only:
@@ -31,7 +28,7 @@ validate-compose:
     - develop
     - dev
 
-# ==================== BUILD IMAGES STAGE ====================
+# ==================== 이미지 생성 단계 ====================
 build-custom-nginx:
   stage: build-images
   image: docker:latest
@@ -43,14 +40,14 @@ build-custom-nginx:
   script: |
     # Nginx 관련 파일 변경사항 확인
     if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/nginx/"; then
-      echo "🏗️ Nginx files changed, building custom Nginx image..."
+      echo "Nginx 파일이 변경되었습니다. 이미지화 작업을 시작합니다..."
     else
-      echo "⏭️ No Nginx changes detected, skipping build"
+      echo "Nginx 파일 변경사항이 없습니다. 이미지화 작업을 스킵합니다."
       exit 0
     fi
     
-    echo "🏗️ Building custom Nginx image..."
-    echo "📊 Calculating semantic version using GitLab REST API..."
+    echo "이미지화 작업을 시작합니다..."
+    echo "GitLab REST API를 이용하여 버전을 계산합니다..."
     
     # CI_PROJECT_PATH를 URL 인코딩
     PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
@@ -67,10 +64,10 @@ build-custom-nginx:
     
     # 'nginx' 리포지토리의 존재 여부에 따라 태그 정보 가져오기
     if [ -z "$EXISTING_REPO_ID" ]; then
-      echo "📝 No nginx repository found in Container Registry. Initializing with default tags."
+      echo "nginx repository를 Container Registry에서 찾을 수 없습니다. 최초 태그 값으로 초기화합니다."
       NGINX_TAGS=""
     else
-      echo "🎯 Nginx repository ID found: $EXISTING_REPO_ID. Fetching tags with per_page=100..."
+      echo "Nginx repository ID: $EXISTING_REPO_ID. ID값을 이용하여 태그들을 불러옵니다..."
       
       TAGS_RESPONSE=$(curl --fail --silent --show-error \
         --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
@@ -80,49 +77,49 @@ build-custom-nginx:
       NGINX_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | tr -d '\r' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
       
       if [ -n "$NGINX_TAGS" ]; then
-        echo "✅ Successfully fetched all semver tags."
-        echo "💡 Found SemVer tags: $NGINX_TAGS"
+        echo "모든 semver 태그들을 성공적으로 가져왔습니다."
+        echo "가져온 SemVer 태그: $NGINX_TAGS"
       else
-        echo "📝 No semver tags found in the registry."
+        echo "registry로 부터 semver 태그를 찾을 수 없습니다."
       fi
     fi
     
     # Semver 태그 결정 로직
     if [ -z "$NGINX_TAGS" ]; then
-      echo "🆕 No semver tags found - initializing semver versioning"
+      echo "semver 태그를 찾을 수 없습니다. semver 버전을 초기화 합니다."
       if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
         SEMVER_TAG="v1.0"
-        echo "🟢 Main branch - starting with: $SEMVER_TAG"
+        echo "main 브랜치로 push 된 것을 확인했습니다. 적용되는 major semver 버전: $SEMVER_TAG"
       else
         SEMVER_TAG="v0.1"
-        echo "🔵 Dev branch - starting with: $SEMVER_TAG"
+        echo "Dev 브랜치로 push 된 것을 확인했습니다. 적용되는 minor semver 버전: $SEMVER_TAG"
       fi
-      echo "💡 This is the first semver tag - future builds will increment normally"
+      echo "이 버전은 첫 번째 semver 태그입니다. 향후 빌드 시 버전이 정상적으로 갱신됩니다."
     else
-      echo "✅ Found existing semver tags - calculating next version"
+      echo "기존 가장 최신 버전의 semver 태그를 찾고 다음 버전을 계산합니다."
       LATEST_SEMVER_TAG=$(echo "$NGINX_TAGS" | tail -1)
       CURRENT_MAJOR=$(echo $LATEST_SEMVER_TAG | sed 's/v\([0-9]*\)\.[0-9]*/\1/')
       CURRENT_MINOR=$(echo $LATEST_SEMVER_TAG | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
-      echo "📊 Latest: $LATEST_SEMVER_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
+      echo "기존 가장 최신 버전: $LATEST_SEMVER_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
       if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
         NEW_MAJOR=$((CURRENT_MAJOR + 1))
         NEW_MINOR=0
         SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-        echo "🟢 Main branch - major release: $SEMVER_TAG"
+        echo "main 브랜치로 push 된 것을 확인했습니다. 적용되는 major semver 버전: $SEMVER_TAG"
       else
         NEW_MAJOR=$CURRENT_MAJOR
         NEW_MINOR=$((CURRENT_MINOR + 1))
         SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-        echo "🔵 Dev branch - minor release: $SEMVER_TAG"
+        echo "Dev 브랜치로 push 된 것을 확인했습니다. 적용되는 minor semver 버전: $SEMVER_TAG"
       fi
     fi
     
     if [ -z "$SEMVER_TAG" ]; then
-      echo "❌ ERROR: Could not determine semver tag"
+      echo "semver 태그를 확인할 수 없습니다."
       exit 1
     fi
     
-    echo "🎯 Final semver tag: $SEMVER_TAG"
+    echo "최종 semver 태그 버전은 $SEMVER_TAG 입니다."
     
     # Nginx용 Dockerfile 생성
     mkdir -p build/nginx
@@ -158,7 +155,7 @@ build-custom-nginx:
     echo "nginx built at $(date)" > build-flags/nginx_built
     echo "semver_tag=$SEMVER_TAG" >> build-flags/nginx_built
     
-    echo "✅ Custom Nginx image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
+    echo "Nginx 이미지 생성과 업로드가 완료되었습니다. 업로드 된 태그명들은 $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG 입니다!"
   artifacts:
     paths:
       - build-flags/nginx_built
@@ -182,14 +179,14 @@ build-custom-backend:
     - |
       # Backend 관련 파일 변경사항 확인
       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/backend/"; then
-        echo "🏗️ Backend files changed, building custom Backend image..."
+        echo "backend 파일이 변경되었습니다. 이미지화 작업을 시작합니다..."
       else
-        echo "⏭️ No Backend changes detected, skipping build"
+        echo "backend 파일 변경사항이 없습니다. 이미지화 작업을 스킵합니다."
         exit 0
       fi
       
-      echo "🏗️ Building custom Backend image..."
-      echo "📊 Calculating semantic version using GitLab REST API..."
+      echo "이미지화 작업을 시작합니다..."
+      echo "GitLab REST API를 이용하여 버전을 계산합니다..."
       
       # CI_PROJECT_PATH를 URL 인코딩
       PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
@@ -206,10 +203,10 @@ build-custom-backend:
       
       # 'backend' 리포지토리의 존재 여부에 따라 태그 정보 가져오기
       if [ -z "$EXISTING_REPO_ID" ]; then
-        echo "📝 No backend repository found in Container Registry. Initializing with default tags."
+        echo "nginx repository를 Container Registry에서 찾을 수 없습니다. 최초 태그 값으로 초기화합니다."
         BACKEND_TAGS=""
       else
-        echo "🎯 Backend repository ID found: $EXISTING_REPO_ID. Fetching all tags..."
+        echo "Backend repository ID: $EXISTING_REPO_ID. ID값을 이용하여 태그들을 불러옵니다..."
         
         # per_page=100 옵션을 사용하여 한 번에 100개의 태그를 가져옴
         TAGS_RESPONSE=$(curl --fail --silent --show-error \
@@ -217,55 +214,55 @@ build-custom-backend:
           "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
         
         # 디버깅을 위해 API가 반환한 원본 태그 목록 출력
-        echo "📋 Raw tags from registry:"
+        echo "registry로 부터 불러온 태그 목록:"
         echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | sed 's/^/"/; s/$/"/'
 
         # 모든 태그에서 SemVer 태그만 추출하고 정렬 이후 carriage return(`\r`) 문자를 제거
         BACKEND_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | tr -d '\r' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
         
         if [ -n "$BACKEND_TAGS" ]; then
-          echo "✅ Successfully fetched all semver tags."
+          echo "모든 semver 태그들을 성공적으로 가져왔습니다."
         else
-          echo "📝 No semver tags found in the registry."
+          echo "registry로 부터 semver 태그를 찾을 수 없습니다."
         fi
       fi
       
       # Semver 태그 결정 로직
       if [ -z "$BACKEND_TAGS" ]; then
-        echo "🆕 No semver tags found - initializing semver versioning"
+        echo "semver 태그를 찾을 수 없습니다. semver 버전을 초기화 합니다."
         if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
           SEMVER_TAG="v1.0"
-          echo "🟢 Main branch - starting with: $SEMVER_TAG"
+          echo "main 브랜치로 push 된 것을 확인했습니다. 적용되는 major semver 버전: $SEMVER_TAG"
         else
           SEMVER_TAG="v0.1"
-          echo "🔵 Dev branch - starting with: $SEMVER_TAG"
+          echo "Dev 브랜치로 push 된 것을 확인했습니다. 적용되는 minor semver 버전: $SEMVER_TAG"
         fi
-        echo "💡 This is the first semver tag - future builds will increment normally"
+        echo "이 버전은 첫 번째 semver 태그입니다. 향후 빌드 시 버전이 정상적으로 갱신됩니다."
       else
-        echo "✅ Found existing semver tags - calculating next version"
+        echo "기존 가장 최신 버전의 semver 태그를 찾고 다음 버전을 계산합니다."
         LATEST_SEMVER_TAG=$(echo "$BACKEND_TAGS" | tail -1)
         CURRENT_MAJOR=$(echo $LATEST_SEMVER_TAG | sed 's/v\([0-9]*\)\.[0-9]*/\1/')
         CURRENT_MINOR=$(echo $LATEST_SEMVER_TAG | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
-        echo "📊 Latest: $LATEST_SEMVER_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
+        echo "기존 가장 최신 버전: $LATEST_SEMVER_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
         if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
           NEW_MAJOR=$((CURRENT_MAJOR + 1))
           NEW_MINOR=0
           SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🟢 Main branch - major release: $SEMVER_TAG"
+          echo "main 브랜치로 push 된 것을 확인했습니다. 적용되는 major semver 버전: $SEMVER_TAG"
         else
           NEW_MAJOR=$CURRENT_MAJOR
           NEW_MINOR=$((CURRENT_MINOR + 1))
           SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
-          echo "🔵 Dev branch - minor release: $SEMVER_TAG"
+          echo "Dev 브랜치로 push 된 것을 확인했습니다. 적용되는 minor semver 버전: $SEMVER_TAG"
         fi
       fi
       
       if [ -z "$SEMVER_TAG" ]; then
-        echo "❌ ERROR: Could not determine semver tag"
+        echo "semver 태그를 확인할 수 없습니다."
         exit 1
       fi
       
-      echo "🎯 Final semver tag: $SEMVER_TAG"
+      echo "최종 semver 태그 버전은 $SEMVER_TAG 입니다."
       
       # Dockerfile 생성 및 빌드
       mkdir -p build/backend
@@ -315,7 +312,7 @@ build-custom-backend:
       echo "backend built at $(date)" > build-flags/backend_built
       echo "semver_tag=$SEMVER_TAG" >> build-flags/backend_built
 
-      echo "✅ Custom Backend image built and pushed with tags: $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG!"
+      echo "backend 이미지 생성과 업로드가 완료되었습니다. 업로드 된 태그명들은 $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG 입니다!"
   
   artifacts:
     paths:
@@ -339,13 +336,13 @@ build-custom-fluent-bit:
     - |
       # Fluent Bit 관련 파일 변경사항 확인
       if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/fluent-bit/"; then
-        echo "🏗️ Fluent Bit files changed, building custom Fluent Bit image..."
+        echo "Fluent Bit 파일이 변경되었습니다. 이미지화 작업을 시작합니다..."
       else
-        echo "⏭️ No Fluent Bit changes detected, skipping build"
+        echo "No Fluent 파일 변경사항이 없습니다. 이미지화 작업을 스킵합니다."
         exit 0
       fi
 
-    - echo "🏗️ Building custom Fluent Bit image..."
+    - echo "이미지화 작업을 시작합니다..."
     
     # Fluent Bit용 Dockerfile 생성
     - mkdir -p build/fluent-bit
@@ -377,7 +374,7 @@ build-custom-fluent-bit:
     - docker push $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$IMAGE_TAG
     - docker push $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$LATEST_TAG
     
-    - echo "✅ Custom Fluent Bit image built and pushed!"
+    - echo "Fluent Bit 이미지 생성과 업로드가 완료되었습니다. 업로드 된 태그명들은 $IMAGE_TAG, $LATEST_TAG 입니다!"
   tags:
     - docker
   only:
