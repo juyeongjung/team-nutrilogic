@@ -156,6 +156,9 @@ secrets.json
 *.sqlite
 *.db
 
+# dockerfile
+Dockerfile
+
 # ==================== 예외 규칙 ====================
 # 포함해야 하는 파일들 (! 는 예외 처리)
 !docker/nginx/conf.d/

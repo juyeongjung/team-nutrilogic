@@ -203,7 +203,7 @@ build-custom-backend:
       
       # 'backend' 리포지토리의 존재 여부에 따라 태그 정보 가져오기
       if [ -z "$EXISTING_REPO_ID" ]; then
-        echo "nginx repository를 Container Registry에서 찾을 수 없습니다. 최초 태그 값으로 초기화합니다."
+        echo "backend repository를 Container Registry에서 찾을 수 없습니다. 최초 태그 값으로 초기화합니다."
         BACKEND_TAGS=""
       else
         echo "Backend repository ID: $EXISTING_REPO_ID. ID값을 이용하여 태그들을 불러옵니다..."
@@ -375,6 +375,159 @@ build-custom-fluent-bit:
     - docker push $REGISTRY/$CI_PROJECT_PATH/fluent-bit:$LATEST_TAG
     
     - echo "Fluent Bit 이미지 생성과 업로드가 완료되었습니다. 업로드 된 태그명들은 $IMAGE_TAG, $LATEST_TAG 입니다!"
+  tags:
+    - docker
+  only:
+    - main
+    - develop
+    - dev
+
+build-custom-fastapi-bedrock:
+  stage: build-images
+  image: docker:latest
+  services:
+    - docker:dind
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_JOB_TOKEN $REGISTRY
+    - apk add --no-cache git sed curl jq
+  script:
+    - |
+      # fastapi-bedrock 관련 파일 변경사항 확인
+      if git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA | grep -q "^docker/fastapi-bedrock/"; then
+        echo "fastapi-bedrock 파일이 변경되었습니다. 이미지화 작업을 시작합니다..."
+      else
+        echo "fastapi-bedrock 파일 변경사항이 없습니다. 이미지화 작업을 스킵합니다."
+        exit 0
+      fi
+      
+      echo "이미지화 작업을 시작합니다..."
+      echo "GitLab REST API를 이용하여 버전을 계산합니다..."
+      
+      # CI_PROJECT_PATH를 URL 인코딩
+      PROJECT_PATH_ENCODED=$(echo -n "$CI_PROJECT_PATH" | jq -sRr @uri)
+      
+      # API 호출 (프로젝트의 모든 리포지토리 목록 가져오기)
+      API_RESPONSE=$(
+        curl --fail --silent --show-error \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories"
+      )
+      
+      # 'fastapi-bedrock' 리포지토리의 ID를 추출
+      EXISTING_REPO_ID=$(echo "$API_RESPONSE" | jq -r '.[] | select(.name | contains("fastapi-bedrock")) | .id' | head -1)
+      
+      # 'fastapi-bedrock' 리포지토리의 존재 여부에 따라 태그 정보 가져오기
+      if [ -z "$EXISTING_REPO_ID" ]; then
+        echo "fastapi-bedrock repository를 Container Registry에서 찾을 수 없습니다. 최초 태그 값으로 초기화합니다."
+        FASTAPIBEDROCK_TAGS=""
+      else
+        echo "fastapi-bedrock repository ID: $EXISTING_REPO_ID. ID값을 이용하여 태그들을 불러옵니다..."
+        
+        # per_page=100 옵션을 사용하여 한 번에 100개의 태그를 가져옴
+        TAGS_RESPONSE=$(curl --fail --silent --show-error \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          "${CI_API_V4_URL}/projects/${PROJECT_PATH_ENCODED}/registry/repositories/$EXISTING_REPO_ID/tags?per_page=100")
+        
+        # 디버깅을 위해 API가 반환한 원본 태그 목록 출력
+        echo "registry로 부터 불러온 태그 목록:"
+        echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | sed 's/^/"/; s/$/"/'
+
+        # 모든 태그에서 SemVer 태그만 추출하고 정렬 이후 carriage return(`\r`) 문자를 제거
+        FASTAPIBEDROCK_TAGS=$(echo "$TAGS_RESPONSE" | jq -r '.[]?.name? // empty' 2>/dev/null | tr -d '\r' | grep -E "^v[0-9]+\.[0-9]+$" | sort -V || true)
+        
+        if [ -n "$FASTAPIBEDROCK_TAGS" ]; then
+          echo "모든 semver 태그들을 성공적으로 가져왔습니다."
+        else
+          echo "registry로 부터 semver 태그를 찾을 수 없습니다."
+        fi
+      fi
+      
+      # Semver 태그 결정 로직
+      if [ -z "$FASTAPIBEDROCK_TAGS" ]; then
+        echo "semver 태그를 찾을 수 없습니다. semver 버전을 초기화 합니다."
+        if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+          SEMVER_TAG="v1.0"
+          echo "main 브랜치로 push 된 것을 확인했습니다. 적용되는 major semver 버전: $SEMVER_TAG"
+        else
+          SEMVER_TAG="v0.1"
+          echo "Dev 브랜치로 push 된 것을 확인했습니다. 적용되는 minor semver 버전: $SEMVER_TAG"
+        fi
+        echo "이 버전은 첫 번째 semver 태그입니다. 향후 빌드 시 버전이 정상적으로 갱신됩니다."
+      else
+        echo "기존 가장 최신 버전의 semver 태그를 찾고 다음 버전을 계산합니다."
+        LATEST_SEMVER_TAG=$(echo "$FASTAPIBEDROCK_TAGS" | tail -1)
+        CURRENT_MAJOR=$(echo $LATEST_SEMVER_TAG | sed 's/v\([0-9]*\)\.[0-9]*/\1/')
+        CURRENT_MINOR=$(echo $LATEST_SEMVER_TAG | sed 's/v[0-9]*\.\([0-9]*\)/\1/')
+        echo "기존 가장 최신 버전: $LATEST_SEMVER_TAG (major=$CURRENT_MAJOR, minor=$CURRENT_MINOR)"
+        if [ "$CI_COMMIT_REF_NAME" = "main" ]; then
+          NEW_MAJOR=$((CURRENT_MAJOR + 1))
+          NEW_MINOR=0
+          SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+          echo "main 브랜치로 push 된 것을 확인했습니다. 적용되는 major semver 버전: $SEMVER_TAG"
+        else
+          NEW_MAJOR=$CURRENT_MAJOR
+          NEW_MINOR=$((CURRENT_MINOR + 1))
+          SEMVER_TAG="v${NEW_MAJOR}.${NEW_MINOR}"
+          echo "Dev 브랜치로 push 된 것을 확인했습니다. 적용되는 minor semver 버전: $SEMVER_TAG"
+        fi
+      fi
+      
+      if [ -z "$SEMVER_TAG" ]; then
+        echo "semver 태그를 확인할 수 없습니다."
+        exit 1
+      fi
+      
+      echo "최종 semver 태그 버전은 $SEMVER_TAG 입니다."
+      
+      # Dockerfile 생성 및 빌드
+      mkdir -p build/fastapi-bedrock
+      cat > build/fastapi-bedrock/Dockerfile << 'EOF'
+      FROM python:3.11-slim
+      WORKDIR /app
+      COPY fastapi-bedrock/ /app/
+      RUN pip install --no-cache-dir -r requirements.txt
+      CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+      EOF
+      
+      echo "LABEL nutrilogic.version.sha=\"$IMAGE_TAG\"" >> build/fastapi-bedrock/Dockerfile
+      echo "LABEL nutrilogic.version.semver=\"$SEMVER_TAG\"" >> build/fastapi-bedrock/Dockerfile
+      
+      cp -r docker/fastapi-bedrock build/fastapi-bedrock/ 2>/dev/null
+      
+      # .env 생성
+      echo "DB_HOST=$DB_HOST" > build/fastapi-bedrock/.env
+      echo "DB_USER=$DB_USER" >> build/fastapi-bedrock/.env
+      echo "DB_PASSWORD=$DB_PASSWORD" >> build/fastapi-bedrock/.env
+      echo "DB_NAME=$DB_NAME" >> build/fastapi-bedrock/.env
+      echo "DB_PORT=$DB_PORT" >> build/fastapi-bedrock/.env
+      echo "AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID" >> build/fastapi-bedrock/.env
+      echo "AWS_BEARER_TOKEN_BEDROCK=$AWS_BEARER_TOKEN_BEDROCK" >> build/fastapi-bedrock/.env
+      echo "AWS_REGION=$AWS_REGION" >> build/fastapi-bedrock/.env
+      echo "AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY" >> build/fastapi-bedrock/.env
+      echo "REDIS_HOST=$REDIS_HOST" >> build/fastapi-bedrock/.env
+      echo "REDIS_PORT=$REDIS_PORT" >> build/fastapi-bedrock/.env
+      echo "REDIS_DB=$REDIS_DB" >> build/fastapi-bedrock/.env
+      echo "BEDROCK_MODEL_ID=$BEDROCK_MODEL_ID" >> build/fastapi-bedrock/.env
+
+      # 이미지 빌드 및 푸시 (SHA, SemVer, latest 태그)
+      docker build -t $REGISTRY/$CI_PROJECT_PATH/fastapi-bedrock:$IMAGE_TAG build/fastapi-bedrock/
+      docker build -t $REGISTRY/$CI_PROJECT_PATH/fastapi-bedrock:$SEMVER_TAG build/fastapi-bedrock/
+      docker build -t $REGISTRY/$CI_PROJECT_PATH/fastapi-bedrock:$LATEST_TAG build/fastapi-bedrock/
+      docker push $REGISTRY/$CI_PROJECT_PATH/fastapi-bedrock:$IMAGE_TAG
+      docker push $REGISTRY/$CI_PROJECT_PATH/fastapi-bedrock:$SEMVER_TAG
+      docker push $REGISTRY/$CI_PROJECT_PATH/fastapi-bedrock:$LATEST_TAG
+      
+      # artifacts를 위한 파일 생성 및 semver_tag 저장
+      mkdir -p build-flags
+      echo "fastapi-bedrock built at $(date)" > build-flags/fastapi-bedrock_built
+      echo "semver_tag=$SEMVER_TAG" >> build-flags/fastapi-bedrock_built
+
+      echo "fastapi-bedrock 이미지 생성과 업로드가 완료되었습니다. 업로드 된 태그명들은 $IMAGE_TAG, $SEMVER_TAG, $LATEST_TAG 입니다!"
+  
+  artifacts:
+    paths:
+      - build-flags/fastapi-bedrock_built
+    expire_in: 1 hour
   tags:
     - docker
   only:
