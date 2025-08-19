@@ -9,7 +9,7 @@ app.add_middleware(
     allow_origins=["*"], allow_credentials=True,
     allow_methods=["*"], allow_headers=["*"],
 )
-app.include_router(router, prefix="/api")
+app.include_router(router, prefix="/fastapi")
 
 # ---- 헬스 체크 ----
 @app.get("/health", tags=["health"])
