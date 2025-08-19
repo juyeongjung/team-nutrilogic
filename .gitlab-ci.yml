@@ -485,7 +485,6 @@ build-custom-fastapi-bedrock:
       FROM python:3.11-slim
       WORKDIR /app
       COPY fastapi-bedrock/ /app/
-      COPY .env /app/
       RUN pip install --no-cache-dir -r requirements.txt
       CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
       EOF
@@ -496,19 +495,19 @@ build-custom-fastapi-bedrock:
       cp -r docker/fastapi-bedrock build/fastapi-bedrock/ 2>/dev/null
       
       # .env 생성
-      echo "DB_HOST=$DB_HOST" > build/fastapi-bedrock/.env
-      echo "DB_USER=$DB_USER" >> build/fastapi-bedrock/.env
-      echo "DB_PASSWORD=$DB_PASSWORD" >> build/fastapi-bedrock/.env
-      echo "DB_NAME=$DB_NAME" >> build/fastapi-bedrock/.env
-      echo "DB_PORT=$DB_PORT" >> build/fastapi-bedrock/.env
-      echo "AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID" >> build/fastapi-bedrock/.env
-      echo "AWS_BEARER_TOKEN_BEDROCK=$AWS_BEARER_TOKEN_BEDROCK" >> build/fastapi-bedrock/.env
-      echo "AWS_REGION=$AWS_REGION" >> build/fastapi-bedrock/.env
-      echo "AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY" >> build/fastapi-bedrock/.env
-      echo "REDIS_HOST=$REDIS_HOST" >> build/fastapi-bedrock/.env
-      echo "REDIS_PORT=$REDIS_PORT" >> build/fastapi-bedrock/.env
-      echo "REDIS_DB=$REDIS_DB" >> build/fastapi-bedrock/.env
-      echo "BEDROCK_MODEL_ID=$BEDROCK_MODEL_ID" >> build/fastapi-bedrock/.env
+      echo "DB_HOST=$DB_HOST" > build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "DB_USER=$DB_USER" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "DB_PASSWORD=$DB_PASSWORD" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "DB_NAME=$DB_NAME" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "DB_PORT=$DB_PORT" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "AWS_BEARER_TOKEN_BEDROCK=$AWS_BEARER_TOKEN_BEDROCK" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "AWS_REGION=$AWS_REGION" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "REDIS_HOST=$REDIS_HOST" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "REDIS_PORT=$REDIS_PORT" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "REDIS_DB=$REDIS_DB" >> build/fastapi-bedrock/fastapi-bedrock/.env
+      echo "BEDROCK_MODEL_ID=$BEDROCK_MODEL_ID" >> build/fastapi-bedrock/fastapi-bedrock/.env
 
       # 이미지 빌드 및 푸시 (SHA, SemVer, latest 태그)
       docker build -t $REGISTRY/$CI_PROJECT_PATH/fastapi-bedrock:$IMAGE_TAG build/fastapi-bedrock/
