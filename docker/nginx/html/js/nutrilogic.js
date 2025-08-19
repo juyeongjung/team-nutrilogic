@@ -645,10 +645,11 @@ async function handleChatSubmit() {
 
   const endpoint = conversationStarted ? '/followup' : '/claude';
   const userId = getChatUserId();
+  const FASTAPI_BASE_URL = 'https://www.nutrilogic.shop/fastapi';
 
   try {
     const startTime = Date.now();
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(`${FASTAPI_BASE_URL}${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: userMessage, user_id: userId })
