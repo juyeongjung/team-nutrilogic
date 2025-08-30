@@ -54,6 +54,13 @@
 
 ---
 
+## 🚀 기대 효과
+- 개인 맞춤형 영양 성분 추천을 통한 **과학적 건강 관리**  
+- AI 기반 분석으로 **신뢰성 있는 영양 솔루션 제공**  
+- 데이터 기반 플랫폼으로 **확장성 있는 서비스 구조 확보**
+
+---
+
 ## 🏗️ 서비스 기술 스택
 
 ### Development
@@ -73,9 +80,9 @@
 
 ### Provisioning & Runtime
 - **Container Runtime** : Docker, containerd  
-- **Networking** : CNI, Calico  
+- **Networking** : Calico CNI  
 - **Automation** : Ansible, Terraform, Helm  
-- **Registry & Security** : Harbor, AWS KMS  
+- **Registry & Security** : GitLab Image Registry, AWS WAF, IAM, Session Manager  
 
 ### Monitoring & Analysis
 - **Monitoring** : Prometheus, Grafana, CloudWatch  
@@ -86,13 +93,6 @@
 - **OS** : Ubuntu  
 - **Virtualization** : VMware vSphere  
 - **Backend Runtime** : Uvicorn, Gunicorn  
-
----
-
-## 🚀 기대 효과
-- 개인 맞춤형 영양 성분 추천을 통한 **과학적 건강 관리**  
-- AI 기반 분석으로 **신뢰성 있는 영양 솔루션 제공**  
-- 데이터 기반 플랫폼으로 **확장성 있는 서비스 구조 확보**
 
 ---
 
